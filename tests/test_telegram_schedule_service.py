@@ -1094,3 +1094,118 @@ def test_existing_partial_snapshot_is_not_used_for_report(tmp_path):
     )
     with pytest.raises(FileNotFoundError):
         service._load_latest_snapshot(config.data_dir, config.urls.profile_url)
+
+
+def _schedule_service(tmp_path, config=None):
+    redis_client = FakeRedis()
+    built = config or build_config(tmp_path)
+    service = TelegramScheduleService(
+        redis_client=redis_client,
+        logger=MagicMock(),
+        config_loader=lambda: built,
+    )
+    return service, redis_client, built
+
+
+def test_manual_lock_edge_cases(tmp_path):
+    service, redis_client, _ = _schedule_service(tmp_path)
+    assert service.claim_manual_execution("missing") is None
+
+    redis_client.delete = MagicMock(side_effect=RuntimeError("down"))
+    service.release_manual_execution("any")
+    service.logger.debug.assert_called_once()
+
+
+def test_run_due_schedules_skips_disabled_and_future(tmp_path):
+    service, redis_client, _ = _schedule_service(tmp_path)
+    disabled = service.save_schedule(
+        {"name": "Off", "recurrence_type": "daily", "time_of_day": "09:00"}
+    )
+    future = service.save_schedule(
+        {"name": "Later", "recurrence_type": "daily", "time_of_day": "10:00"}
+    )
+    stored = service.get_schedule(disabled["id"])
+    stored["enabled"] = False
+    redis_client.hset(service.schedules_key, disabled["id"], json.dumps(stored))
+    stored = service.get_schedule(future["id"])
+    stored["next_run_at"] = "2999-01-01T00:00:00+00:00"
+    redis_client.hset(service.schedules_key, future["id"], json.dumps(stored))
+    service.execute_schedule = MagicMock()  # type: ignore[method-assign]
+
+    assert service.run_due_schedules() == []
+    service.execute_schedule.assert_not_called()
+
+
+def test_save_schedule_rejects_missing_requirements(tmp_path):
+    service, _, config = _schedule_service(tmp_path)
+    with pytest.raises(ValueError, match="recurrence_type"):
+        service.save_schedule({"name": "X", "recurrence_type": "yearly"})
+
+    config.telegram.token = ""
+    with pytest.raises(ValueError, match="token"):
+        service.save_schedule({"name": "X", "time_of_day": "09:00"})
+
+    config.telegram.token = "123456789:abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN"
+    config.telegram.chat_id = ""
+    with pytest.raises(ValueError, match="chat_id"):
+        service.save_schedule({"name": "X", "time_of_day": "09:00"})
+
+    config.telegram.chat_id = "123456789"
+    config.urls.profile_url = ""
+    with pytest.raises(ValueError, match="profile_url"):
+        service.save_schedule(
+            {"name": "X", "time_of_day": "09:00", "trigger_new_scrape": True}
+        )
+
+
+def test_time_and_cron_helpers(tmp_path):
+    service, _, _ = _schedule_service(tmp_path)
+    assert service._is_valid_time_of_day("ab:cd") is False
+    assert (
+        service._compute_next_run_at(
+            {"recurrence_type": "cron", "cron_expression": "", "timezone": "UTC"},
+            base_time=None,
+        )
+        is None
+    )
+
+
+def test_execute_schedule_applies_generation_mode_and_rejects_invalid_notifier(
+    tmp_path, monkeypatch
+):
+    service, _, config = _schedule_service(tmp_path)
+    seen = {}
+
+    class InvalidNotifier:
+        def __init__(self, runtime_config, logger):
+            seen["mode"] = runtime_config.generation.mode
+
+        def validate_config(self):
+            return {"valid": False, "issues": ["bad token", "bad chat"]}
+
+    monkeypatch.setattr(
+        "src.services.telegram_schedule_service.TelegramNotifier", InvalidNotifier
+    )
+    with pytest.raises(ValueError, match="bad token, bad chat"):
+        service._execute_schedule({"generation_mode": "openai"})
+    assert seen["mode"] == "openai"
+    assert config.generation.mode == "local"
+
+
+def test_load_latest_snapshot_skips_other_profiles_and_bad_json(tmp_path):
+    service, _, config = _schedule_service(tmp_path)
+    data_dir = Path(config.data_dir)
+    (data_dir / "broken.json").write_text("{not json", encoding="utf-8")
+    (data_dir / "other.json").write_text(
+        json.dumps(
+            {
+                "url": "https://www.doctoralia.com.br/medico/outro",
+                "collection": {"status": "complete"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(FileNotFoundError):
+        service._load_latest_snapshot(
+            data_dir, "https://www.doctoralia.com.br/medico/teste/"
+        )

@@ -117,3 +117,49 @@ def test_is_fatal_generic_programming_errors(handler):
     assert handler._is_fatal_error(TypeError("bad")) is True
     # A plain transient-looking error with no special handling is not fatal.
     assert handler._is_fatal_error(RuntimeError("transient")) is False
+
+
+class TestErrorHandlingBranches:
+    def test_selenium_groups_without_selenium(self, monkeypatch):
+        import builtins
+
+        import src.error_handling as module
+
+        real_import = builtins.__import__
+
+        def no_selenium(name, *args, **kwargs):
+            if name.startswith("selenium"):
+                raise ImportError(name)
+            return real_import(name, *args, **kwargs)
+
+        monkeypatch.setattr(module, "_SELENIUM_GROUPS_CACHE", None)
+        monkeypatch.setattr(builtins, "__import__", no_selenium)
+        assert module._selenium_exception_groups() == ((), ())
+        monkeypatch.setattr(module, "_SELENIUM_GROUPS_CACHE", None)
+
+    def test_retry_stops_on_non_retryable_error(self):
+        from src.error_handling import ScrapingError, retry_with_backoff
+
+        calls = []
+
+        @retry_with_backoff(max_retries=3, backoff_factor=0)
+        def fail():
+            calls.append(1)
+            raise ScrapingError("fatal", retryable=False)
+
+        import pytest
+
+        with pytest.raises(ScrapingError):
+            fail()
+        assert len(calls) == 1
+
+    def test_execute_with_retry_without_attempts(self):
+        import logging
+
+        import pytest
+
+        from src.error_handling import EnhancedErrorHandler
+
+        handler = EnhancedErrorHandler(logging.getLogger("t"), max_retries=0)
+        with pytest.raises(RuntimeError, match="Unknown error"):
+            handler.execute_with_retry(lambda: None, "noop")

@@ -430,3 +430,133 @@ async def test_pre_migration_observations_do_not_resurrect_draft(database):
                 text("SELECT reason FROM snapshot_rejections WHERE kind='draft'")
             )
         ).scalar_one() == "unknown earlier draft provenance"
+
+
+def raw_candidate(data, digest=None):
+    raw = json.dumps(data).encode()
+    return Candidate("raw.json", digest or hashlib.sha256(raw).hexdigest(), raw, {})
+
+
+@pytest.mark.asyncio
+async def test_invalid_reviews_and_snapshots_are_rejected_one_by_one(database):
+    base = {
+        "url": "https://example.test/doctor",
+        "doctor_name": "Example",
+        "extraction_timestamp": "2026-02-01T12:00:00+00:00",
+        "collection": {"status": "weird", "duration_ms": 1.5},
+    }
+    reviews = [
+        "not a review",
+        {"id": "doctoralia:201"},
+        {"id": "doctoralia:202", "comment": "ok", "author": 7},
+        {"id": "doctoralia:203", "comment": "ok", "rating": 9},
+        {"id": "doctoralia:204", "comment": "ok", "generated_response": 5},
+    ]
+    await stage_snapshots(
+        database, "rel01-a", [raw_candidate({**base, "reviews": reviews})]
+    )
+    await stage_snapshots(
+        database,
+        "rel01-a",
+        [raw_candidate({**base, "collection": "bad", "reviews": [], "n": 1})],
+    )
+    await stage_snapshots(
+        database,
+        "rel01-a",
+        [raw_candidate({**base, "url": "", "reviews": [], "n": 2})],
+    )
+    report = await reconcile_staged(database, "rel01-a")
+    assert report["snapshots"] == 3
+    assert report["imported"] == 1
+    assert report["pending"] == 1
+    async with database.connect() as conn:
+        reasons = set(
+            (await conn.execute(text("SELECT reason FROM snapshot_rejections")))
+            .scalars()
+            .all()
+        )
+        status = (
+            await conn.execute(text("SELECT status FROM scrape_runs"))
+        ).scalar_one()
+    assert {
+        "invalid review",
+        "missing review body",
+        "invalid review text fields",
+        "invalid rating",
+        "invalid draft",
+        "invalid collection",
+        "invalid profile",
+    } <= reasons
+    assert status == "unknown"
+
+
+@pytest.mark.asyncio
+async def test_versioned_empty_edit_deletes_the_draft(database):
+    review = {"id": "doctoralia:301", "comment": "Review"}
+    first = candidate(
+        [{**review, "generated_response": "Draft"}], "2026-03-01T12:00:00Z"
+    )
+    cleared = candidate(
+        [{**review, "generated_response": "", "draft_edit": {"version": 2}}],
+        "2026-03-02T12:00:00Z",
+    )
+    for item in (first, cleared):
+        await stage_snapshots(database, "rel01-a", [item])
+        await reconcile_staged(database, "rel01-a")
+    async with database.connect() as conn:
+        assert (
+            await conn.execute(text("SELECT count(*) FROM review_drafts"))
+        ).scalar_one() == 0
+
+
+@pytest.mark.asyncio
+async def test_existing_draft_conflicts_with_first_observation(database):
+    from src.db.snapshot_reconcile import _id
+
+    async with database.begin() as conn:
+        await conn.execute(
+            text(
+                "INSERT INTO profiles (id,workspace_id,source_url,name) "
+                "VALUES ('p-401','rel01-a','https://example.test/doctor','Example')"
+            )
+        )
+        review_id = _id()
+        await conn.execute(
+            text(
+                "INSERT INTO reviews (id,profile_id,source_id,identity_status,body) "
+                "VALUES (:id,'p-401','doctoralia:401','source','Review')"
+            ),
+            {"id": review_id},
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO review_drafts (review_id,body,updated_at) "
+                "VALUES (:id,'Manual',now())"
+            ),
+            {"id": review_id},
+        )
+    item = candidate(
+        [{"id": "doctoralia:401", "comment": "Review", "generated_response": "Other"}]
+    )
+    await stage_snapshots(database, "rel01-a", [item])
+    report = await reconcile_staged(database, "rel01-a")
+    assert report["pending"] == 1
+
+
+@pytest.mark.asyncio
+async def test_checksum_mismatch_and_workspace_errors(database):
+    bad = raw_candidate(
+        {
+            "url": "https://example.test/doctor",
+            "extraction_timestamp": "2026-02-01T12:00:00+00:00",
+            "reviews": [],
+        },
+        digest="0" * 64,
+    )
+    await stage_snapshots(database, "rel01-a", [bad])
+    with pytest.raises(ValueError, match="checksum"):
+        await reconcile_staged(database, "rel01-a")
+    with pytest.raises(ValueError, match="workspace is required"):
+        await reconcile_staged(database, " ")
+    with pytest.raises(ValueError, match="does not exist"):
+        await reconcile_staged(database, "missing-workspace")

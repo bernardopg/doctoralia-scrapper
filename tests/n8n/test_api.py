@@ -1444,3 +1444,82 @@ class TestErrorHandling:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestTelegramScheduleEndpointBranches:
+    """Create, update, delete, queueing and test-message failure paths."""
+
+    SCHEDULES = "/v1/notifications/telegram/schedules"
+
+    @pytest.fixture
+    def service(self):
+        service = MagicMock()
+        with patch(
+            "src.api.v1._state.get_telegram_schedule_service", return_value=service
+        ):
+            yield service
+
+    def test_create_update_and_delete(self, service, client, mock_env, api_key):
+        headers = {"X-API-Key": api_key}
+        body = {"name": "Matinal"}
+        service.save_schedule.return_value = {"id": "s1", "name": "Matinal"}
+        created = client.post(self.SCHEDULES, headers=headers, json=body)
+        assert created.status_code == 200
+        assert created.json()["schedule"]["id"] == "s1"
+
+        service.get_schedule.return_value = None
+        missing = client.put(f"{self.SCHEDULES}/s1", headers=headers, json=body)
+        assert missing.status_code == 404
+
+        service.get_schedule.return_value = {"id": "s1"}
+        updated = client.put(f"{self.SCHEDULES}/s1", headers=headers, json=body)
+        assert updated.status_code == 200
+        service.save_schedule.side_effect = ValueError("bad")
+        invalid = client.put(f"{self.SCHEDULES}/s1", headers=headers, json=body)
+        assert invalid.status_code == 400
+
+        service.delete_schedule.return_value = False
+        assert client.delete(f"{self.SCHEDULES}/s1", headers=headers).status_code == 404
+        service.delete_schedule.return_value = True
+        assert client.delete(f"{self.SCHEDULES}/s1", headers=headers).status_code == 200
+
+    def test_async_run_reports_missing_schedule_and_queue_failure(
+        self, service, client, mock_env, api_key
+    ):
+        headers = {"X-API-Key": api_key}
+        url = f"{self.SCHEDULES}/s1/run?wait=false"
+        service.get_schedule.return_value = None
+        assert client.post(url, headers=headers).status_code == 404
+
+        service.get_schedule.return_value = {"id": "s1", "name": "Matinal"}
+        service.claim_manual_execution.return_value = None
+        assert client.post(url, headers=headers).status_code == 404
+
+        service.claim_manual_execution.return_value = "lock-key"
+        with patch("src.jobs.queue.get_queue", side_effect=RuntimeError("redis down")):
+            response = client.post(url, headers=headers)
+        assert response.status_code == 500
+        service.release_manual_execution.assert_called_once_with("s1")
+
+    def test_failed_test_message_is_a_bad_request(
+        self, service, client, mock_env, api_key
+    ):
+        service.send_test_notification.return_value = {
+            "success": False,
+            "message": "Token inválido",
+        }
+        response = client.post(
+            "/v1/notifications/telegram/test",
+            headers={"X-API-Key": api_key},
+            json={"message": "Oi"},
+        )
+        assert response.status_code == 400
+
+    def test_run_metrics_sanitizer_handles_odd_shapes(self):
+        from src.api.v1.routers.telegram import _sanitize_schedule_run_metrics
+
+        assert _sanitize_schedule_run_metrics("nope") == {}
+        cleaned = _sanitize_schedule_run_metrics(
+            {"health_checks": {"redis": "ok", "selenium": {"status": "down"}}}
+        )
+        assert cleaned["health_checks"]["redis"] == "ok"

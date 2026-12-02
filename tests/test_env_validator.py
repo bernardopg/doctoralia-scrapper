@@ -132,3 +132,15 @@ def test_print_startup_validation_failure_exits(capsys):
     out = capsys.readouterr().out
     assert "Environment validation failed" in out
     assert "Missing variables: REDIS_URL" in out
+
+
+def test_validate_all_reports_missing_variables(monkeypatch):
+    import pytest
+
+    from src.env_validator import EnvironmentValidationError, EnvironmentValidator
+
+    monkeypatch.setattr(
+        EnvironmentValidator, "_get_var", staticmethod(lambda v, d="": "")
+    )
+    with pytest.raises(EnvironmentValidationError):
+        EnvironmentValidator.validate_all()

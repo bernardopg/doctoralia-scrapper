@@ -98,7 +98,7 @@ jobs:
       - name: Install Poetry
         uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1.4.2
         with:
-          version: "2.5.1"
+          version: "2.5.2"
 
       - name: Build package
         run: poetry build
@@ -222,7 +222,7 @@ jobs:
         if: steps.pypi.outputs.publish == 'true'
         uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1.4.2
         with:
-          version: "2.5.1"
+          version: "2.5.2"
 
       - name: Install twine
         if: steps.pypi.outputs.publish == 'true'

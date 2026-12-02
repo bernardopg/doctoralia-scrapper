@@ -3,6 +3,8 @@ import os
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from src.jobs.tasks import (
     _build_snapshot_payload,
     _merge_generated_responses,
@@ -536,3 +538,88 @@ def test_run_response_generation_marks_errors_and_local_fallback():
     assert result["responses"][0]["fallback_used"] is True
     assert result["responses"][1]["status"] == "empty"
     assert result["responses"][1]["error"] == "provider timeout"
+
+
+def test_sentiment_analysis_without_comments_is_neutral():
+    from src.jobs.tasks import _run_sentiment_analysis
+
+    result = _run_sentiment_analysis([{"comment": ""}])
+    assert result["sentiment"] == {"compound": 0, "pos": 0, "neu": 0, "neg": 0}
+
+
+def test_scrape_and_process_empty_result_fails(tmp_path):
+    from src.jobs.tasks import scrape_and_process
+
+    config = MagicMock(data_dir=tmp_path)
+    with (
+        patch("src.config.settings.AppConfig.load", return_value=config),
+        patch("src.scraper.DoctoraliaScraper") as cls,
+    ):
+        cls.return_value.scrape_reviews.return_value = None
+        with patch("src.jobs.tasks.post_callback") as callback:
+            result = scrape_and_process(
+                {"doctor_url": "https://example.com/x"},
+                "job-2",
+                "https://hooks.example.com/cb",
+            )
+    assert result["status"] == "failed"
+    callback.assert_called_once()
+
+
+def test_persist_collection_fails_when_the_snapshot_is_not_saved(tmp_path):
+    from src.jobs.tasks import persist_collection
+
+    scraper = MagicMock()
+    scraper.save_data.return_value = None
+    with pytest.raises(RuntimeError, match="snapshot"):
+        persist_collection(
+            scraper,
+            MagicMock(data_dir=tmp_path),
+            {"url": "https://example.com/x", "reviews": []},
+            {"name": "Dra. Ana", "url": "https://example.com/x"},
+            [],
+            None,
+        )
+
+
+def test_scrape_and_process_runs_analysis(tmp_path):
+    from src.jobs.tasks import scrape_and_process
+
+    config = MagicMock(data_dir=tmp_path)
+    with (
+        patch("src.config.settings.AppConfig.load", return_value=config),
+        patch("src.scraper.DoctoraliaScraper") as cls,
+        patch(
+            "src.jobs.tasks.persist_collection",
+            side_effect=lambda *a: (a[4], tmp_path / "snap.json"),
+        ),
+        patch("src.jobs.tasks.post_callback") as callback,
+    ):
+        cls.return_value.scrape_reviews.return_value = {
+            "doctor_name": "Dra. Ana",
+            "url": "https://example.com/x",
+            "reviews": [{"id": "1", "author": "A", "comment": "Excelente"}],
+        }
+        result = scrape_and_process(
+            {"doctor_url": "https://example.com/x", "include_analysis": True},
+            "job-1",
+            "https://hooks.example.com/cb",
+        )
+    assert result["analysis"]["summary"] == "Analyzed 1 reviews"
+    callback.assert_called_once()
+
+
+def test_run_telegram_schedule_job_releases_the_manual_lock():
+    from src.jobs.tasks import run_telegram_schedule_job
+
+    service = MagicMock()
+    service.execute_schedule.return_value = {"status": "sent"}
+    with patch(
+        "src.services.telegram_schedule_service.TelegramScheduleService",
+        return_value=service,
+    ):
+        assert run_telegram_schedule_job("s1", manual_lock_key="lock:s1") == {
+            "status": "sent"
+        }
+        run_telegram_schedule_job("s2")
+    service.redis.delete.assert_called_once_with("lock:s1")

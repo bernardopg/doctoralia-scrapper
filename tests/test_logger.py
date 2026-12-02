@@ -94,3 +94,38 @@ def test_logger_falls_back_to_console_when_log_file_is_not_writable(
     assert any(isinstance(h, logging.StreamHandler) for h in logger.handlers)
     expected = tmp_path / f"unwritable-log-test_{datetime.now():%Y%m}.log"
     assert not expected.exists()
+
+
+def test_json_formatter_includes_context_and_exception():
+    import json
+    import logging
+    import sys
+
+    from src.logger import JSONFormatter
+
+    try:
+        raise ValueError("boom")
+    except ValueError:
+        record = logging.LogRecord(
+            "t", logging.ERROR, __file__, 1, "msg", None, sys.exc_info()
+        )
+    record.context = {"job": "1"}
+    entry = json.loads(JSONFormatter().format(record))
+    assert entry["context"] == {"job": "1"}
+    assert "ValueError" in entry["exception"]
+
+
+def test_setup_logger_structured_and_verbose(tmp_path):
+    from types import SimpleNamespace
+
+    from src.logger import JSONFormatter, setup_logger
+
+    logger = setup_logger(
+        "structured-test",
+        SimpleNamespace(logs_dir=tmp_path),
+        verbose=True,
+        structured=True,
+    )
+    formatters = [type(handler.formatter) for handler in logger.handlers]
+    assert JSONFormatter in formatters
+    logger.handlers.clear()

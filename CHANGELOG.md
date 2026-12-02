@@ -20,8 +20,36 @@ O formato segue a ideia do [Keep a Changelog](https://keepachangelog.com/pt-BR/1
 - **[docs]** Diagramas de arquitetura e do fluxo Telegram redesenhados em
   português, e capturas novas do dashboard com dados fictícios.
 
+### Fixed
+
+- **[dashboard]** Tema escuro: Minha Área, agendamentos do Telegram, histórico
+  e health check usavam cores claras fixas e ficavam ilegíveis. Agora seguem os
+  tokens do tema, e o ícone dos campos de data volta a aparecer.
+- **[dashboard]** Celular e tablet: cabeçalho em uma linha (título, idioma e
+  tema) com as ações da página abaixo; palavras longas, tabelas e rótulos não
+  alargam mais a página nem quebram letra por letra; grades de indicadores sem
+  cartão órfão; botões e caixas de seleção com área de toque maior.
+- **[dashboard]** Contraste de textos secundários e de cores de status dentro
+  do WCAG AA no tema claro.
+- **[dashboard]** O título da página acompanha a troca de idioma, e `Esc` fecha
+  o menu lateral em telas pequenas.
+- **[api]** Salvar configurações (e marcar favoritos) falhava com "OpenAI API
+  key must start with 'sk-'" quando a chave guardada vinha do ambiente e não
+  era reenviada. O formato só é conferido para uma chave digitada.
+
 ### Changed
 
+- **[deps]** Todas as dependências na última versão: `cryptography` 51,
+  `uvicorn` 0.55, Poetry 2.5.2 e o restante do `poetry.lock`; imagens
+  `postgres:19-alpine`, `selenium/standalone-chrome:4.54.0` e `n8nio/n8n:3.4.1`.
+  **O PostgreSQL muda de versão principal**: siga
+  [Atualizar o PostgreSQL de 18 para 19](docs/operations.md#atualizar-o-postgresql-de-18-para-19)
+  antes de subir a stack nova, ou o banco começa vazio.
+- **[tests]** Cobertura de testes em 100% das linhas de `src/`, exigida pelo
+  CI (`fail_under = 100`). Os testes novos cobrem os caminhos de erro do
+  dashboard e da API, o rate limit, os retries do Telegram e do Selenium, a
+  migração 0005 e a CLI do armazenamento PostgreSQL. Código morto encontrado
+  no caminho foi removido.
 - **[docs]** README reescrito: o que o projeto faz, como subir, como usar e
   onde está cada guia.
 - **[ci]** O health check semanal também confere o site e o certificado TLS, e

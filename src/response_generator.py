@@ -324,20 +324,15 @@ class ResponseGenerator:
         )
         prompt = self._build_user_prompt(review, doctor_context, language)
 
-        if mode == "openai":
-            text, model_name = self._call_openai(
-                prompt, system_prompt, temperature, max_tokens
-            )
-        elif mode == "gemini":
-            text, model_name = self._call_gemini(
-                prompt, system_prompt, temperature, max_tokens
-            )
-        elif mode == "claude":
-            text, model_name = self._call_claude(
-                prompt, system_prompt, temperature, max_tokens
-            )
-        else:
-            raise ValueError(f"Modo de geração inválido: {mode}")
+        # _resolve_generation_mode only returns "local" or one of these.
+        provider_calls = {
+            "openai": self._call_openai,
+            "gemini": self._call_gemini,
+            "claude": self._call_claude,
+        }
+        text, model_name = provider_calls[mode](
+            prompt, system_prompt, temperature, max_tokens
+        )
 
         return {
             "text": text,

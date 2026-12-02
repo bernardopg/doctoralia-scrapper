@@ -125,3 +125,77 @@ class TestHealthChecker:
             assert result.name == "network"
             assert result.status == "unhealthy"
             assert "Network error" in str(result.details)
+
+
+class TestHealthCheckerBranches:
+    """Every outcome of each probe, with the probes' dependencies stubbed."""
+
+    def test_check_all_reports_a_raising_probe_as_unhealthy(self) -> None:
+        checker = HealthChecker(MockConfig())
+        ok = HealthStatus(name="network", status="healthy", response_time_ms=1)
+
+        async def fine(name):
+            return HealthStatus(name=name, status="healthy", response_time_ms=1)
+
+        async def boom():
+            raise RuntimeError("probe failed")
+
+        with (
+            patch.object(checker, "check_webdriver", boom),
+            patch.object(checker, "check_network", lambda: fine("network")),
+            patch.object(checker, "check_disk_space", lambda: fine("disk_space")),
+            patch.object(checker, "check_memory", lambda: fine("memory")),
+        ):
+            result = asyncio.run(checker.check_all())
+        assert result["webdriver"].status == "unhealthy"
+        assert result["webdriver"].details == "probe failed"
+        assert result["network"].status == ok.status
+
+    def test_webdriver_probe_remote_quit_error_timeout_and_failure(self) -> None:
+        import src.health_checker as module
+
+        config = MockConfig()
+        config.integrations = Mock(selenium_remote_url="http://grid:4444/wd/hub")
+        checker = HealthChecker(config)
+        driver = Mock()
+        driver.quit.side_effect = RuntimeError("already closed")
+        with patch.object(module.webdriver, "Remote", return_value=driver):
+            assert asyncio.run(checker.check_webdriver()).status == "healthy"
+
+        async def timeout(awaitable, timeout):
+            awaitable.cancel()
+            raise asyncio.TimeoutError
+
+        with patch.object(module.asyncio, "wait_for", timeout):
+            result = asyncio.run(checker.check_webdriver())
+        assert result.details == "webdriver probe timed out after 15s"
+
+        with patch.object(
+            module.webdriver, "Remote", side_effect=RuntimeError("grid down")
+        ):
+            result = asyncio.run(checker.check_webdriver())
+        assert result.status == "unhealthy"
+        assert result.details == "grid down"
+
+    def test_network_degraded_on_http_error(self) -> None:
+        checker = HealthChecker(MockConfig())
+        with patch("requests.get", return_value=Mock(status_code=503)):
+            result = asyncio.run(checker.check_network())
+        assert result.status == "degraded"
+        assert result.details == "HTTP 503"
+
+    def test_disk_space_thresholds(self) -> None:
+        checker = HealthChecker(MockConfig())
+        expected = {50: "healthy", 15: "degraded", 5: "unhealthy"}
+        for free, status in expected.items():
+            with patch("shutil.disk_usage", return_value=(100, 100 - free, free)):
+                assert asyncio.run(checker.check_disk_space()).status == status
+
+    def test_memory_thresholds_and_error(self) -> None:
+        checker = HealthChecker(MockConfig())
+        for percent, status in {50: "healthy", 85: "degraded", 95: "unhealthy"}.items():
+            with patch("psutil.virtual_memory", return_value=Mock(percent=percent)):
+                assert asyncio.run(checker.check_memory()).status == status
+        with patch("psutil.virtual_memory", side_effect=OSError("no proc")):
+            result = asyncio.run(checker.check_memory())
+        assert result.status == "unhealthy"

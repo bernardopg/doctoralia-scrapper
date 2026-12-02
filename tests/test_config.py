@@ -308,3 +308,108 @@ class TestAppConfig:
         assert loaded.urls.profile_url == "https://www.doctoralia.com.br/medico/teste"
         assert loaded.user_profile.display_name == "Dra. Ana"
         assert loaded.user_profile.favorite_profiles[0].notes == "Responder primeiro"
+
+
+class TestDashboardAuthHelpers:
+    def test_get_attr_default_and_invalid_ttl(self):
+        from types import SimpleNamespace
+
+        from src.auth import (
+            DEFAULT_SESSION_TTL_MINUTES,
+            _get_attr,
+            get_dashboard_auth_state,
+        )
+
+        assert _get_attr(SimpleNamespace(), "a.b", "x") == "x"
+        config = SimpleNamespace(
+            security=SimpleNamespace(
+                api_key="bootstrap-key",
+                dashboard_session_ttl_minutes="soon",
+            )
+        )
+        state = get_dashboard_auth_state(config)
+        assert state.session_ttl_minutes == DEFAULT_SESSION_TTL_MINUTES
+
+    def test_password_and_login_checks(self):
+        from types import SimpleNamespace
+
+        from src.auth import verify_dashboard_login, verify_dashboard_password
+
+        assert not verify_dashboard_password(SimpleNamespace(), "")
+        broken = SimpleNamespace(
+            security=SimpleNamespace(dashboard_password_hash="unknown$salt$hash")
+        )
+        assert not verify_dashboard_password(broken, "secret")
+        assert not verify_dashboard_password(SimpleNamespace(), "secret")
+        assert not verify_dashboard_login(SimpleNamespace(), "someone", "secret")
+
+
+class TestAppConfigLoadBranches:
+    """Environment-only load, broken files and the CLI validation rules."""
+
+    def _fake_settings_file(self, tmp_path):
+        fake = tmp_path / "src" / "config" / "settings.py"
+        fake.parent.mkdir(parents=True)
+        return fake
+
+    def test_load_without_file_reads_environment(self, tmp_path):
+        fake = self._fake_settings_file(tmp_path)
+        env = {
+            "TELEGRAM_BOT_TOKEN": "123:abc",
+            "TELEGRAM_CHAT_ID": "42",
+            "SCRAPER_HEADLESS": "false",
+            "DEBUG": "true",
+        }
+        with patch.object(settings_module, "__file__", str(fake)):
+            with patch.dict(os.environ, env, clear=False):
+                os.environ.pop("TELEGRAM_TOKEN", None)
+                os.environ.pop("TELEGRAM_ENABLED", None)
+                loaded = AppConfig.load()
+        assert loaded.telegram.token == "123:abc"
+        assert loaded.telegram.enabled is True
+        assert loaded.scraping.headless is False
+        assert loaded.api.debug is True
+
+    def test_load_survives_broken_file_and_odd_favorites(self, tmp_path):
+        fake = self._fake_settings_file(tmp_path)
+        (fake.parent / "config.json").write_text("{broken", encoding="utf-8")
+        with patch.object(settings_module, "__file__", str(fake)):
+            assert AppConfig.load().user_profile.favorite_profiles == []
+
+        assert settings_module._coerce_list(None) == []
+        assert settings_module._normalize_favorite_profiles("nope") == []
+        assert settings_module._normalize_favorite_profiles(
+            ["nope", {"profile_url": " "}, {"profile_url": "https://a.test"}]
+        ) == [
+            FavoriteProfileConfig(name="Perfil favorito", profile_url="https://a.test")
+        ]
+
+    def test_validate_flags_each_invalid_value(self, tmp_path):
+        config = AppConfig(
+            telegram=TelegramConfig(),
+            scraping=ScrapingConfig(),
+            delays=DelayConfig(),
+            api=APIConfig(),
+            urls=URLConfig(),
+            base_dir=tmp_path,
+            data_dir=tmp_path / "data",
+            logs_dir=tmp_path / "logs",
+        )
+        assert config.validate() is True
+        for section, field, value in [
+            ("scraping", "delay_min", -1.0),
+            ("scraping", "delay_min", 99.0),
+            ("generation", "mode", "bogus"),
+            ("generation", "temperature", 2.0),
+            ("generation", "max_tokens", 10),
+            ("privacy", "job_result_ttl", 1),
+            ("privacy", "rate_limit_window", 0),
+        ]:
+            target = getattr(config, section)
+            original = getattr(target, field)
+            setattr(target, field, value)
+            assert config.validate() is False, (section, field)
+            setattr(target, field, original)
+
+        with patch.object(Path, "mkdir", side_effect=OSError("read-only")):
+            assert config.validate() is False

@@ -219,7 +219,8 @@ class DoctoraliaScraper:
                 else:
                     raise
 
-        return False
+        # Unreachable: the last attempt either returns True or re-raises.
+        return False  # pragma: no cover
 
     def safe_driver_quit(self) -> None:
         if self.driver:
@@ -528,15 +529,9 @@ class DoctoraliaScraper:
 
     def extract_rating(self, review_element) -> Optional[int]:
         """Extract rating from review element (works with both WebElement and Tag)."""
-        # If it's already a BeautifulSoup Tag, use it directly
-        soup: Optional[Tag]
-        if isinstance(review_element, Tag):
-            soup = review_element
-        else:
-            # Convert WebElement to Tag
-            soup = self._ensure_soup(review_element)
-
-        if not soup or not isinstance(soup, Tag):
+        # Accepts a BeautifulSoup Tag, a WebElement or raw HTML.
+        soup = self._ensure_soup(review_element)
+        if soup is None:
             return None
 
         try:
@@ -555,15 +550,9 @@ class DoctoraliaScraper:
 
     def extract_date(self, review_element) -> Optional[str]:
         """Extract date from review element (works with both WebElement and Tag)."""
-        # If it's already a BeautifulSoup Tag, use it directly
-        soup: Optional[Tag]
-        if isinstance(review_element, Tag):
-            soup = review_element
-        else:
-            # Convert WebElement to Tag
-            soup = self._ensure_soup(review_element)
-
-        if not soup or not isinstance(soup, Tag):
+        # Accepts a BeautifulSoup Tag, a WebElement or raw HTML.
+        soup = self._ensure_soup(review_element)
+        if soup is None:
             return None
 
         try:
@@ -612,15 +601,9 @@ class DoctoraliaScraper:
 
     def extract_author_name(self, review_element) -> Optional[str]:
         """Extract author name from review element (works with both WebElement and Tag)."""
-        # If it's already a BeautifulSoup Tag, use it directly
-        soup: Optional[Tag]
-        if isinstance(review_element, Tag):
-            soup = review_element
-        else:
-            # Convert WebElement to Tag
-            soup = self._ensure_soup(review_element)
-
-        if not soup or not isinstance(soup, Tag):
+        # Accepts a BeautifulSoup Tag, a WebElement or raw HTML.
+        soup = self._ensure_soup(review_element)
+        if soup is None:
             return None
 
         try:
@@ -649,15 +632,9 @@ class DoctoraliaScraper:
 
     def extract_comment(self, review_element) -> Optional[str]:
         """Extract comment from review element (works with both WebElement and Tag)."""
-        # If it's already a BeautifulSoup Tag, use it directly
-        soup: Optional[Tag]
-        if isinstance(review_element, Tag):
-            soup = review_element
-        else:
-            # Convert WebElement to Tag
-            soup = self._ensure_soup(review_element)
-
-        if not soup or not isinstance(soup, Tag):
+        # Accepts a BeautifulSoup Tag, a WebElement or raw HTML.
+        soup = self._ensure_soup(review_element)
+        if soup is None:
             return None
 
         try:
@@ -670,15 +647,9 @@ class DoctoraliaScraper:
 
     def extract_reply(self, review_element) -> Optional[str]:
         """Extract doctor's reply from a review element (works with both WebElement and Tag)."""
-        # If it's already a BeautifulSoup Tag, use it directly
-        soup: Optional[Tag]
-        if isinstance(review_element, Tag):
-            soup = review_element
-        else:
-            # Convert WebElement to Tag
-            soup = self._ensure_soup(review_element)
-
-        if not soup or not isinstance(soup, Tag):
+        # Accepts a BeautifulSoup Tag, a WebElement or raw HTML.
+        soup = self._ensure_soup(review_element)
+        if soup is None:
             return None
 
         try:
@@ -725,10 +696,6 @@ class DoctoraliaScraper:
             self.logger.debug("Erro ao converter elemento para BeautifulSoup: %s", e)
 
         return result
-
-    def _get_soup_tag(self, element: WebElement) -> Optional[Tag]:
-        soup = self._ensure_soup(element)
-        return soup if isinstance(soup, Tag) else None
 
     def _process_single_scrape_attempt(
         self, url: str, attempt: int

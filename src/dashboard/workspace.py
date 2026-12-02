@@ -68,11 +68,10 @@ def create_blueprint(svc: DashboardServices) -> Blueprint:
                 return jsonify({"error": "Perfil não encontrado"}), 404
             return jsonify(detail)
         except ValueError:
+            # Also catches json.JSONDecodeError, a ValueError subclass.
             return jsonify({"error": "Snapshot não encontrado"}), 404
         except FileNotFoundError as e:
             return svc.error_response("Dados não encontrados", status_code=404, exc=e)
-        except json.JSONDecodeError as e:
-            return svc.error_response("Dados corrompidos", exc=e)
         except Exception as e:
             return svc.error_response("Erro interno do dashboard", exc=e)
 
@@ -96,11 +95,10 @@ def create_blueprint(svc: DashboardServices) -> Blueprint:
             )
             return jsonify(payload)
         except ValueError:
+            # Also catches json.JSONDecodeError, a ValueError subclass.
             return jsonify({"error": "Snapshot não encontrado"}), 404
         except FileNotFoundError as e:
             return svc.error_response("Dados não encontrados", status_code=404, exc=e)
-        except json.JSONDecodeError as e:
-            return svc.error_response("Dados corrompidos", exc=e)
         except Exception as e:
             return svc.error_response("Erro interno do dashboard", exc=e)
 

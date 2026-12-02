@@ -94,7 +94,7 @@ const vm = require('vm');
 const fs = require('fs');
 const output = {innerHTML: ''};
 const document = {getElementById: () => output};
-const context = {document, attack: '<img src=x onerror=alert(1)>', historyLabel: () => '', formatDateTime: () => ''};
+const context = {document, attack: '<img src=x onerror=alert(1)>', historyLabel: () => '', historyCollectionLabel: () => '', formatDateTime: () => ''};
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(0, 'utf8'), context);
 vm.runInContext(process.argv[1], context);

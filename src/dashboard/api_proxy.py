@@ -123,10 +123,7 @@ def create_blueprint(svc: DashboardServices) -> Blueprint:
     @bp.route("/api/platforms")
     def get_platforms():
         try:
-            if hasattr(ScraperFactory, "get_supported_platforms"):
-                platforms = ScraperFactory.get_supported_platforms()
-                return jsonify({"platforms": platforms})
-            return jsonify({"platforms": ["doctoralia"]})
+            return jsonify({"platforms": ScraperFactory.get_supported_platforms()})
         except Exception as e:
             return svc.error_response("Erro interno do dashboard", exc=e)
 
