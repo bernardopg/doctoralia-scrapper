@@ -1,0 +1,143 @@
+name: Health
+
+# Weekly health check of Doctoralia Scrapper as users get it, run on Sunday so
+# problems show up before Monday's Dependabot batch:
+#   - the full CI and the Docker stack integration test on main (catches drift
+#     nobody committed: a new runner image, a base image rebuild, a registry or
+#     PyPI change, a newly disclosed vulnerability in a pinned dependency);
+#   - the latest GitHub release: the tag matches the code, the wheel and the
+#     sdist are attached, PyPI serves that version and GHCR serves its api and
+#     worker images.
+#
+# A failure opens (or comments on) one `automation-alert` issue assigned to the
+# owner; the next passing run closes it.
+on:
+  schedule:
+    - cron: "0 12 * * 0"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: health
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI on main
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+    secrets: inherit
+
+  docker:
+    name: Docker stack on main
+    uses: ./.github/workflows/docker.yml
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+
+  published:
+    name: Published release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PACKAGE: doctoralia-scrapper
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Latest release matches the code and has every asset
+        id: release
+        run: |
+          set -euo pipefail
+          release=$(gh release view --json tagName,assets,isDraft,isPrerelease)
+          tag=$(jq -r .tagName <<<"$release")
+          version=${tag#v}
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "- Última release: $tag" >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/verify_release_version.py "$tag" pyproject.toml src/version.py \
+            || echo "::warning::main declares another version than $tag (release in progress?)"
+          assets=$(jq -r '.assets[].name' <<<"$release")
+          missing=0
+          for pattern in "-${version}-py3-none-any\.whl$" "-${version}\.tar\.gz$"; do
+            if ! grep -qE -- "$pattern" <<<"$assets"; then
+              echo "::error::Release $tag has no asset matching $pattern"
+              missing=1
+            fi
+          done
+          [ "$missing" = 0 ]
+
+      - name: PyPI serves the latest release
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          pypi=$(curl -fsSL --retry 3 --retry-all-errors "https://pypi.org/pypi/$PACKAGE/json" | jq -r .info.version)
+          echo "- PyPI: $pypi" >> "$GITHUB_STEP_SUMMARY"
+          test "$pypi" = "$VERSION" || { echo "::error::PyPI serves $pypi, latest release is $VERSION"; exit 1; }
+
+      - name: GHCR serves the images of the latest release
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin >/dev/null
+          for target in api worker; do
+            for tag in "v$VERSION" "$VERSION"; do
+              image="ghcr.io/$GH_REPO/$target:$tag"
+              docker buildx imagetools inspect "$image" >/dev/null \
+                || { echo "::error::$image is not published"; exit 1; }
+              echo "- $image" >> "$GITHUB_STEP_SUMMARY"
+            done
+          done
+
+  report:
+    name: Report health
+    if: always()
+    needs:
+      - ci
+      - docker
+      - published
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - name: Alert the owner
+        if: needs.ci.result != 'success' || needs.docker.result != 'success' || needs.published.result != 'success'
+        uses: ./.github/actions/owner-alert
+        with:
+          key: health
+          state: open
+          title: Health check semanal falhou
+          body: >-
+            Health check semanal: CI na main = ${{ needs.ci.result }}, stack
+            Docker = ${{ needs.docker.result }}, release publicada (GitHub, PyPI,
+            GHCR) = ${{ needs.published.result }}. Veja o resumo da execução
+            para o item que falhou.
+          token: ${{ github.token }}
+
+      - name: Close a previous alert
+        if: needs.ci.result == 'success' && needs.docker.result == 'success' && needs.published.result == 'success'
+        uses: ./.github/actions/owner-alert
+        with:
+          key: health
+          state: resolved
+          token: ${{ github.token }}

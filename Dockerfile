@@ -22,10 +22,19 @@ RUN apt-get update && \
 
 WORKDIR /app
 
+# poetry.lock is the only dependency source: the pinned requirements are
+# exported from it here, so the image always carries exactly the locked
+# versions and no generated requirements.txt has to be kept in the repository.
+# Poetry lives in its own virtualenv and never reaches the final image.
+COPY pyproject.toml poetry.lock ./
+RUN python -m venv /opt/poetry && \
+    /opt/poetry/bin/pip install --no-cache-dir "poetry==2.5.1" "poetry-plugin-export==1.10.1" && \
+    /opt/poetry/bin/poetry export --only main --without-hashes \
+        --format=requirements.txt --output /tmp/requirements.txt
+
 # Build wheels once to keep the final image smaller and with fewer OS packages.
-COPY requirements.txt ./
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
-    pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
+    pip wheel --no-cache-dir --wheel-dir /wheels -r /tmp/requirements.txt
 
 FROM python:3.15-slim AS base
 
@@ -35,7 +44,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements.txt ./
 COPY --from=builder /wheels /wheels
 # The selenium wheel bundles selenium-manager, a Rust binary (Linux, macOS and
 # Windows builds plus its CycloneDX SBOM) that downloads browsers and drivers

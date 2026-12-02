@@ -1,0 +1,368 @@
+name: Release train
+
+# Cuts a release by itself once the week's Dependabot updates are on main.
+#
+# `main` is protected: a commit can only land there after the three required
+# checks passed on it. So the train works in two idempotent stages, and every
+# run does whichever stage applies:
+#
+#   1. Prepare. When the rules below hold, it writes the release commit with
+#      scripts/release/prepare_release.py (version files and CHANGELOG.md),
+#      pushes it to the branch `release/vX.Y.Z` and starts CI, Docker and
+#      CodeQL for it.
+#   2. Land. When that branch exists, is one commit ahead of `main` and its
+#      three required checks are green, it fast-forwards `main` to that exact
+#      commit, pushes the annotated tag `vX.Y.Z`, deletes the branch and
+#      dispatches release.yml (PyPI, GHCR images, GitHub Release) and the
+#      publication of the `latest` images. A red check is retried once and
+#      then alerts the owner; a branch that `main` moved away from is thrown
+#      away and prepared again.
+#
+# Runs when CI, Docker or CodeQL finish on `main` or on a `release/` branch,
+# every 3 hours as a safety net, and by hand
+# (`gh workflow run auto-release.yml -f bump=minor -f force=true`).
+#
+# It prepares a release only when:
+#   - the repository variable AUTO_RELEASE is not "false" (the pause switch);
+#   - main has commits since the last tag, and at least one is a Dependabot
+#     update (or `force` is set on a manual run);
+#   - no Dependabot pull request is still in the queue (labeled `automerge`
+#     and not `needs-attention`): updates waiting for review do not hold the
+#     release back;
+#   - no Dependabot pull request was blocked (`needs-attention`) in the last
+#     24 hours, so a transient failure does not split the week's release;
+#   - the newest Dependabot pull request was opened at least 2 hours ago, so
+#     Monday's batch (06:00 BRT) is complete.
+#   (the last two are skipped when a person dispatches the workflow)
+#
+# The bump is a patch, or a minor when Unreleased has "### Added" or a `feat:`
+# commit; never a major. Pushes made with GITHUB_TOKEN start no workflows,
+# which is why every dispatch here is explicit. Failures open an
+# `automation-alert` issue.
+on:
+  workflow_run:
+    workflows:
+      - CI
+      - Docker Build & Push
+      - CodeQL
+    types:
+      - completed
+  schedule:
+    - cron: "41 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump (auto = minor for new features, otherwise patch)
+        type: choice
+        options: [auto, patch, minor]
+        default: auto
+      force:
+        description: Release even without a Dependabot update since the last tag
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: release-train
+  cancel-in-progress: false
+
+jobs:
+  train:
+    name: Release train
+    # A finished workflow only matters here when it ran for main or for a
+    # release branch. head_branch is used in this expression only.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.head_branch == 'main' ||
+      startsWith(github.event.workflow_run.head_branch, 'release/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: write
+      checks: read
+      contents: write
+      issues: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      AUTO_RELEASE: ${{ vars.AUTO_RELEASE }}
+      BUMP: ${{ inputs.bump || 'auto' }}
+      FORCE: ${{ inputs.force || false }}
+      # Only a person's dispatch skips the waiting rules.
+      MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+      SETTLE_HOURS: "2"
+      REQUIRED: |
+        All Checks Passed=ci.yml
+        All Docker Checks Passed=docker.yml
+        Analyze Python=codeql.yml
+      # Files a release commit may change. Anything else stops the landing.
+      RELEASE_FILES: "CHANGELOG.md pyproject.toml src/version.py"
+      # Started for main after the release lands, besides release.yml.
+      AFTER_RELEASE_WORKFLOWS: "docker.yml"
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Land a prepared release
+        id: land
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          note() { echo "::notice::$*"; echo "- $*" >> "$GITHUB_STEP_SUMMARY"; }
+          out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git_auth() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" "$@"; }
+          delete_branch() { gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$1" >/dev/null 2>&1 || true; }
+
+          mapfile -t required_names < <(sed -n 's/^\(.*\)=.*$/\1/p' <<<"$REQUIRED")
+          mapfile -t required_workflows < <(sed -n 's/^.*=\(.*\)$/\1/p' <<<"$REQUIRED")
+          required_json=$(printf '%s\n' "${required_names[@]}" | jq -R . | jq -s .)
+
+          main_sha=$(git rev-parse HEAD)
+          branches=$(gh api "repos/$GH_REPO/git/matching-refs/heads/release/v" \
+            --jq '.[] | "\(.ref | ltrimstr("refs/heads/")) \(.object.sha)"')
+          if [ -z "$branches" ]; then
+            out state none
+            exit 0
+          fi
+
+          state=none
+          while read -r branch sha; do
+            tag=${branch#release/}
+            if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::warning::Ignoring branch $branch: not a release train branch"
+              continue
+            fi
+            commit=$(gh api "repos/$GH_REPO/commits/$sha")
+            parent=$(jq -r '.parents[0].sha' <<<"$commit")
+            parents=$(jq '.parents | length' <<<"$commit")
+            subject=$(jq -r '.commit.message | split("\n")[0]' <<<"$commit")
+            if [ "$parents" != 1 ] || [ "$parent" != "$main_sha" ] \
+              || [ "$subject" != "chore(release): prepare $tag" ]; then
+              delete_branch "$branch"
+              note "Branch $branch descartado: a main mudou depois que ele foi preparado."
+              continue
+            fi
+            unexpected=$(jq -r '.files[].filename' <<<"$commit" | grep -vxFf <(tr ' ' '\n' <<<"$RELEASE_FILES") || true)
+            if [ -n "$unexpected" ]; then
+              echo "::error::$branch changes files a release commit must not touch: $unexpected"
+              exit 1
+            fi
+
+            runs=$(gh api "repos/$GH_REPO/commits/$sha/check-runs?per_page=100" --paginate | jq -s '[.[].check_runs[]]')
+            checks=$(jq -r --argjson names "$required_json" '
+              [ $names[] as $n | (map(select(.name == $n)) | sort_by(.started_at) | last) ] as $newest
+              | if any($newest[]; . == null) then "missing"
+                elif any($newest[]; .status != "completed") then "pending"
+                elif all($newest[]; .conclusion == "success") then "success"
+                else "failure" end' <<<"$runs")
+            case "$checks" in
+              missing)
+                all_runs=$(gh api "repos/$GH_REPO/actions/runs?head_sha=$sha&per_page=100" --jq '.workflow_runs')
+                for workflow in "${required_workflows[@]}"; do
+                  if ! jq -e --arg p ".github/workflows/$workflow" \
+                      'any(.[]; .path == $p and .conclusion != "cancelled" and .conclusion != "skipped")' <<<"$all_runs" >/dev/null; then
+                    gh workflow run "$workflow" --ref "$branch"
+                  fi
+                done
+                note "Release $tag preparada em $branch; verificação iniciada."
+                state=waiting
+                ;;
+              pending)
+                note "Release $tag preparada em $branch; verificação em execução."
+                state=waiting
+                ;;
+              failure)
+                retried=false
+                for run_id in $(jq -r --argjson names "$required_json" '
+                    [ $names[] as $n | (map(select(.name == $n)) | sort_by(.started_at) | last)
+                      | select(. != null and .status == "completed" and .conclusion != "success")
+                      | (.details_url | capture("/runs/(?<id>[0-9]+)").id) ] | unique | .[]' <<<"$runs"); do
+                  attempt=$(gh api "repos/$GH_REPO/actions/runs/$run_id" --jq .run_attempt)
+                  if [ "$attempt" -lt 2 ]; then
+                    gh run rerun "$run_id" --failed
+                    retried=true
+                  fi
+                done
+                if [ "$retried" = true ]; then
+                  note "Verificação da release $tag falhou; jobs com falha reexecutados."
+                  state=waiting
+                else
+                  echo "::error::The verification of $branch ($sha) failed twice"
+                  out failed_branch "$branch"
+                  exit 1
+                fi
+                ;;
+              success)
+                # main is protected: this fast-forward is accepted because the
+                # required checks passed on this exact commit.
+                gh api -X PATCH "repos/$GH_REPO/git/refs/heads/main" -f sha="$sha" -F force=false >/dev/null
+                git_auth fetch --quiet origin "$sha"
+                git config user.name "github-actions[bot]"
+                git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                git tag -a "$tag" -m "Doctoralia Scrapper $tag" "$sha"
+                git_auth push origin "refs/tags/$tag"
+                delete_branch "$branch"
+                gh workflow run release.yml --ref main -f version="$tag"
+                # shellcheck disable=SC2086 # word list
+                for workflow in $AFTER_RELEASE_WORKFLOWS; do
+                  gh workflow run "$workflow" --ref main
+                done
+                note "Release $tag publicada na main ($sha); release.yml iniciado."
+                out tag "$tag"
+                state=landed
+                ;;
+            esac
+          done <<<"$branches"
+          out state "$state"
+
+      - name: Decide whether to prepare a release
+        id: gate
+        if: steps.land.outputs.state == 'none'
+        run: |
+          set -euo pipefail
+          skip() { echo "::notice::Sem release agora: $*"; echo "- Sem release: $*" >> "$GITHUB_STEP_SUMMARY"; echo "release=false" >> "$GITHUB_OUTPUT"; exit 0; }
+
+          [ "${AUTO_RELEASE:-true}" != false ] || skip "variável AUTO_RELEASE=false (pausado)"
+
+          tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*')
+          commits=$(git rev-list --count "$tag"..HEAD)
+          [ "$commits" -gt 0 ] || skip "nenhum commit desde $tag"
+          deps=$(git log --author='dependabot\[bot\]' --format=%H "$tag"..HEAD | wc -l)
+          if [ "$deps" -eq 0 ] && [ "$FORCE" != true ]; then
+            skip "nenhuma atualização do Dependabot desde $tag ($commits commit(s) manuais: use force para lançar)"
+          fi
+
+          queued=$(gh pr list --author app/dependabot --base main --state open --limit 100 --json number,labels \
+            --jq '[.[] | select(any(.labels[]; .name == "automerge") and (any(.labels[]; .name == "needs-attention") | not)) | .number] | join(", ")')
+          [ -z "$queued" ] || skip "fila do Dependabot ainda tem PR(s): $queued"
+
+          if [ "$MANUAL" != true ]; then
+            # A Dependabot pull request with no label yet has not been seen by
+            # the queue: the batch is still arriving.
+            unlabeled=$(gh pr list --author app/dependabot --base main --state open --limit 100 --json number,labels \
+              --jq '[.[] | select(any(.labels[]; .name == "automerge" or .name == "needs-review") | not) | .number] | join(", ")')
+            [ -z "$unlabeled" ] || skip "PR(s) do Dependabot ainda não classificado(s) pela fila: $unlabeled"
+            # A pull request blocked in the last 24 h (often a transient
+            # failure the owner reruns) holds the release, so the week's
+            # updates ship together; after 24 h the rest ships without it.
+            blocked=$(gh pr list --author app/dependabot --base main --state open --limit 100 --json number,labels,updatedAt \
+              --jq "[.[] | select(any(.labels[]; .name == \"needs-attention\")) | select(.updatedAt > \"$(date -u -d '24 hours ago' +%FT%TZ)\") | .number] | join(\", \")")
+            [ -z "$blocked" ] || skip "PR(s) do Dependabot bloqueado(s) há menos de 24 h: $blocked"
+            newest=$(gh pr list --author app/dependabot --base main --state all --limit 30 --json createdAt \
+              --jq 'map(.createdAt) | max // empty')
+            if [ -n "$newest" ] && [ $(( $(date +%s) - $(date -d "$newest" +%s) )) -lt $(( SETTLE_HOURS * 3600 )) ]; then
+              skip "o Dependabot abriu um PR às $newest; aguardando ${SETTLE_HOURS}h para a rodada terminar"
+            fi
+          fi
+
+          {
+            echo "release=true"
+            echo "tag=$tag"
+            echo "sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+          echo "Release: $commits commit(s) desde $tag, $deps do Dependabot"
+
+      - name: Set up Python
+        if: steps.gate.outputs.release == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Prepare the release commit
+        id: prepare
+        if: steps.gate.outputs.release == 'true'
+        env:
+          LAST_TAG: ${{ steps.gate.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh pr list --author app/dependabot --base main --state merged --limit 200 \
+            --json number,labels > "$RUNNER_TEMP/pull-labels.json"
+          result=$(python scripts/release/prepare_release.py \
+            --last-tag "$LAST_TAG" --bump "$BUMP" \
+            --date "$(TZ=America/Sao_Paulo date +%F)" \
+            --pull-labels "$RUNNER_TEMP/pull-labels.json")
+          version=$(jq -r .version <<<"$result")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Release v$version ($(jq -r .bump <<<"$result"))"
+            echo
+            echo '```diff'
+            git diff -- CHANGELOG.md | head -80
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          git diff --stat
+
+      - name: Validate the release commit
+        if: steps.gate.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.prepare.outputs.tag }}
+          VERSION: ${{ steps.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          python scripts/verify_release_version.py "$TAG" pyproject.toml src/version.py
+          grep -q "^## \[$VERSION\] - " CHANGELOG.md
+          grep -q "^## \[Unreleased\]$" CHANGELOG.md
+          if git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null; then
+            echo "::error::Tag $TAG already exists"
+            exit 1
+          fi
+          # Only the release files may differ from main.
+          pathspec=(.)
+          for file in $RELEASE_FILES; do pathspec+=(":!$file"); done
+          test -z "$(git status --porcelain -- "${pathspec[@]}")"
+
+      - name: Push the release branch and start its verification
+        if: steps.gate.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.prepare.outputs.tag }}
+          SHA: ${{ steps.gate.outputs.sha }}
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # shellcheck disable=SC2086 # word list
+          git add -- $RELEASE_FILES
+          git commit -m "chore(release): prepare $TAG" \
+            -m "Prepared by the release train after the Dependabot queue emptied, on top of $SHA."
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push --force origin "HEAD:refs/heads/release/$TAG"
+          while IFS='=' read -r _ workflow; do
+            [ -n "$workflow" ] || continue
+            gh workflow run "$workflow" --ref "release/$TAG"
+          done <<<"$REQUIRED"
+          echo "::notice::Release $TAG preparada em release/$TAG; verificação iniciada"
+          echo "- Release $TAG preparada em \`release/$TAG\`; a main recebe o commit quando a verificação passar." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Alert the owner
+        if: failure()
+        uses: ./.github/actions/owner-alert
+        with:
+          key: release-train
+          state: open
+          title: Release train falhou
+          body: >-
+            O release train não conseguiu preparar ou publicar a release
+            automática. Nada chega à `main` nem ao PyPI enquanto a verificação
+            do branch `release/vX.Y.Z` não passar. Corrija a causa (ou apague o
+            branch `release/vX.Y.Z` para ele ser preparado de novo) e rode
+            `gh workflow run auto-release.yml`. Guia: docs/automation.md.
+          token: ${{ github.token }}
+
+      - name: Close a previous alert
+        if: success() && steps.land.outputs.state == 'landed'
+        uses: ./.github/actions/owner-alert
+        with:
+          key: release-train
+          state: resolved
+          token: ${{ github.token }}

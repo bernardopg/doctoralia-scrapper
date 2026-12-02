@@ -10,5 +10,6 @@
 - [n8n](n8n.md)
 - [Operations](operations.md)
 - [Development](development.md)
+- [Automação](automation.md)
 - [Deployment](deployment.md)
 - [Templates](templates.md)

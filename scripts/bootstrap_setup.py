@@ -137,7 +137,7 @@ def check_dependencies() -> bool:
 
     if missing_packages:
         print(f"\n⚠️ Pacotes em falta: {', '.join(missing_packages)}")
-        print("Execute: pip install -r requirements.txt")
+        print("Execute: make venv (Poetry) ou pip install .")
         return False
     else:
         print("\n✅ Todas as dependências estão instaladas!")

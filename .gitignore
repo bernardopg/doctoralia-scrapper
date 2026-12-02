@@ -175,3 +175,6 @@ AGENTS.md
 # Headroom/Tokensave cache
 .headroom/
 .tokensave/
+
+# Gerado sob demanda por `make deps-sync`; o poetry.lock é a única fonte.
+/requirements.txt

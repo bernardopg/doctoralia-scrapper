@@ -360,3 +360,46 @@ jobs:
             echo "ghcr.io/${{ github.repository }}/worker:${{ needs.prepare.outputs.version }}"
             echo "\`\`\`"
           } >> "${GITHUB_STEP_SUMMARY}"
+
+  # Any failed job opens one `automation-alert` issue assigned to the owner; the
+  # next release that passes closes it.
+  report:
+    name: Report release
+    if: always()
+    needs: [prepare, build-package, build-docker, publish-pypi, create-github-release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - name: Alert the owner
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        uses: ./.github/actions/owner-alert
+        with:
+          key: release
+          state: open
+          title: Release falhou
+          body: >-
+            A publicação da release ${{ needs.prepare.outputs.version }} falhou
+            (pacote = ${{ needs.build-package.result }}, imagens =
+            ${{ needs.build-docker.result }}, PyPI = ${{ needs.publish-pypi.result }},
+            GitHub Release = ${{ needs.create-github-release.result }}). A tag já
+            existe: corrija a causa e rode
+            `gh workflow run release.yml -f version=<tag>`; os passos são
+            idempotentes.
+          token: ${{ github.token }}
+
+      - name: Close a previous alert
+        if: "!contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')"
+        uses: ./.github/actions/owner-alert
+        with:
+          key: release
+          state: resolved
+          token: ${{ github.token }}

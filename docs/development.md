@@ -69,6 +69,15 @@ Se uma alteração impactar runtime, atualize:
 - `config/config.example.json`
 - a página correspondente em `docs/`
 
+### Dependências
+
+O `poetry.lock` é a única fonte de versões: altere dependências com
+`poetry add`/`poetry update` e versione `pyproject.toml` e `poetry.lock`.
+Não versione `requirements.txt`; `make deps-sync` gera um arquivo local quando
+uma ferramenta exigir, e `make deps-check` valida o lockfile. As atualizações
+semanais chegam pelo Dependabot e são mescladas e lançadas sozinhas: veja
+[Automação](automation.md).
+
 ### Scheduler Telegram
 
 Se tocar em notificações, revise:
@@ -87,7 +96,7 @@ Se tocar em snapshots, histórico ou relatórios, valide também o comportamento
 
 Use Conventional Commits:
 
-- `feat:`
+- `feat:` (o release train faz uma release minor)
 - `fix:`
 - `docs:`
 - `test:`
@@ -102,6 +111,7 @@ Use Conventional Commits:
 
 ## Próximas leituras
 
+- [Automação](automation.md)
 - [Templates](templates.md)
 - [Operations](operations.md)
 - [Deployment](deployment.md)

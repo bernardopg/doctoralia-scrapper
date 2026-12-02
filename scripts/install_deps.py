@@ -30,14 +30,14 @@ def run_command(command: str, description: str) -> bool:
 
 
 def install_python_packages() -> bool:
-    """Instala pacotes Python"""
-    requirements_file = Path(__file__).parent.parent / "requirements.txt"
+    """Instala o projeto e suas dependências a partir do pyproject.toml."""
+    project_dir = Path(__file__).parent.parent
 
-    if not requirements_file.exists():
-        print("❌ Arquivo requirements.txt não encontrado")
+    if not (project_dir / "pyproject.toml").exists():
+        print("❌ Arquivo pyproject.toml não encontrado")
         return False
 
-    command = f"{sys.executable} -m pip install -r {requirements_file}"
+    command = f"{sys.executable} -m pip install {project_dir}"
     return run_command(command, "Instalando pacotes Python")
 
 
