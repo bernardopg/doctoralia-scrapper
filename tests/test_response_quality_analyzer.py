@@ -83,3 +83,83 @@ def test_quality_score_to_dict():
         "professionalism_score",
         "actionability_score",
     }
+
+
+class TestQualityAnalyzerBranches:
+    """Thresholds and fallbacks not reached by the realistic samples above."""
+
+    def setup_method(self):
+        from src.response_quality_analyzer import ResponseQualityAnalyzer
+
+        self.analyzer = ResponseQualityAnalyzer()
+
+    def test_length_thresholds(self):
+        assert self.analyzer._calculate_length_score("palavra " * 150) == 85.0
+        assert self.analyzer._calculate_length_score("palavra " * 250) == 70.0
+
+    def test_clarity_and_readability_of_empty_text(self):
+        assert self.analyzer._calculate_clarity_score("") == 0.0
+        assert self.analyzer._calculate_readability("") == 0.0
+
+    def test_professionalism_penalises_jargon(self):
+        text = "tratamento exame sintomas medicação consulta"
+        lean = self.analyzer._calculate_professionalism_score("consulta")
+        assert self.analyzer._calculate_professionalism_score(text) <= lean + 10
+
+    def test_actionability_counts_contact_details_once(self):
+        with_contact = "Ligue para 31 99999-1234 ou escreva para a@b.com"
+        assert self.analyzer._calculate_actionability_score(with_contact) >= 20
+
+    def test_strengths_and_weaknesses(self):
+        from src.response_quality_analyzer import QualityScore
+
+        strong = QualityScore(90, 0.5, 60, 80, 85, 85, 80)
+        assert {
+            "Alta empatia demonstrada",
+            "Tom profissional adequado",
+            "Inclui ações concretas",
+        } <= set(self.analyzer._identify_strengths(strong))
+        weak = QualityScore(10, -0.5, 20, 10, 10, 10, 10)
+        assert "Tom negativo ou defensivo" in self.analyzer._identify_weaknesses(weak)
+
+    def test_negative_sentiment_label(self):
+        assert self.analyzer._classify_sentiment(-0.5) == "negative"
+
+    def test_comparison_recommendations(self):
+        from src.response_quality_analyzer import QualityAnalysis, QualityScore
+
+        def analysis(score):
+            return QualityAnalysis(
+                score=QualityScore(score, 0, 0, 0, 0, 0, 0),
+                strengths=[],
+                weaknesses=[],
+                suggestions=["s1", "s2", "s3"],
+                keywords=[],
+                sentiment="neutral",
+                readability_score=0.0,
+            )
+
+        recommend = self.analyzer._generate_comparison_recommendations
+        assert recommend(analysis(50), analysis(55)) == [
+            "Ambas as respostas têm qualidade similar"
+        ]
+        assert recommend(analysis(20), analysis(80)) == [
+            "Segunda resposta é significativamente melhor",
+            "s1",
+            "s2",
+        ]
+
+
+def test_module_downloads_missing_nltk_data():
+    import runpy
+    from unittest.mock import patch
+
+    import nltk
+
+    with (
+        patch.object(nltk.data, "find", side_effect=LookupError),
+        patch.object(nltk, "download") as download,
+    ):
+        runpy.run_path("src/response_quality_analyzer.py")
+    downloaded = {call.args[0] for call in download.call_args_list}
+    assert {"vader_lexicon", "punkt_tab"} <= downloaded

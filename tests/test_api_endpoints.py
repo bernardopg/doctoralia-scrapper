@@ -1337,3 +1337,186 @@ class TestErrorHandling:
         assert "code" in data["error"]
         assert "message" in data["error"]
         assert data["error"]["code"] == "NOT_FOUND"
+
+
+# ---------------------------------------------------------------------------
+# Remaining branches: scrape failures, idempotency, job listing, readiness
+# ---------------------------------------------------------------------------
+
+
+class TestScrapeRunEdgeCases:
+    def test_empty_scraper_result_reports_failure(
+        self, client, mock_env, api_key, tmp_path
+    ):
+        config = _make_full_config(tmp_path)
+        scraper = MagicMock()
+        scraper.scrape_reviews.return_value = None
+        with (
+            patch("src.config.settings.AppConfig.load", return_value=config),
+            patch("src.scraper.DoctoraliaScraper", return_value=scraper),
+        ):
+            response = client.post(
+                "/v1/scrape:run",
+                json={"doctor_url": "https://www.doctoralia.com.br/medico/teste"},
+                headers={"X-API-Key": api_key},
+            )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["status"] == "failed"
+        assert data["collection"]["stop_reason"] == "RuntimeError"
+
+    def test_generation_error_keeps_the_review_with_empty_text(
+        self, client, mock_env, api_key, tmp_path
+    ):
+        config = _make_full_config(tmp_path)
+        scraper = MagicMock()
+        scraper.scrape_reviews.return_value = {
+            "doctor_name": "Dr. Teste",
+            "reviews": [
+                {
+                    "id": "r1",
+                    "author": "Paciente",
+                    "comment": "Bom médico",
+                    "rating": 4,
+                    "date": "2026-01-01",
+                }
+            ],
+            "url": "https://www.doctoralia.com.br/medico/teste",
+        }
+        generator = MagicMock()
+        generator.generate_response_with_metadata.side_effect = RuntimeError("boom")
+        with (
+            patch("src.config.settings.AppConfig.load", return_value=config),
+            patch("src.scraper.DoctoraliaScraper", return_value=scraper),
+            patch("src.response_generator.ResponseGenerator", return_value=generator),
+        ):
+            response = client.post(
+                "/v1/scrape:run",
+                json={
+                    "doctor_url": "https://www.doctoralia.com.br/medico/teste",
+                    "include_analysis": False,
+                    "include_generation": True,
+                },
+                headers={"X-API-Key": api_key},
+            )
+        assert response.status_code == 200
+        reply = response.json()["generation"]["responses"][0]
+        assert reply["text"] == ""
+        assert reply["status"] == "empty"
+
+
+class TestJobEdgeCases:
+    def test_idempotency_key_is_stored_for_a_new_job(self, tmp_path):
+        from src.api.schemas.requests import JobCreateRequest
+        from src.api.v1.routers.jobs import enqueue_job
+
+        config = _make_full_config(tmp_path)
+        redis_client = MagicMock()
+        redis_client.get.return_value = None
+        queue = MagicMock()
+        request = JobCreateRequest(
+            doctor_url="https://www.doctoralia.com.br/medico/teste",
+            idempotency_key="key-1",
+        )
+        with patch("redis.Redis.from_url", return_value=redis_client):
+            result = enqueue_job(request, config=config, q=queue)
+        assert result.status == "queued"
+        redis_client.setex.assert_called_once_with("idem:key-1", 3600, result.job_id)
+
+    def test_map_job_status_unknown(self):
+        from src.api.v1.routers.jobs import _map_job_status
+
+        job = SimpleNamespace(
+            result=None,
+            is_queued=False,
+            is_deferred=False,
+            is_started=False,
+            is_finished=False,
+            is_failed=False,
+        )
+        assert _map_job_status(job) == "unknown"
+
+    def test_list_jobs_accepts_queued_alias_and_skips_missing_jobs(
+        self, client, mock_env, api_key
+    ):
+        from src.api.v1.providers import get_job_queue
+
+        queued = SimpleNamespace(
+            id="job-1",
+            result=None,
+            is_queued=True,
+            is_deferred=False,
+            is_started=False,
+            is_finished=False,
+            is_failed=False,
+            meta={"progress": 10},
+            created_at=None,
+            started_at=None,
+            ended_at=None,
+            enqueued_at=None,
+            exc_info=None,
+            args=[{"doctor_url": "https://www.doctoralia.com.br/medico/teste"}],
+            kwargs={},
+            get_status=lambda: "queued",
+        )
+        running = SimpleNamespace(**{**vars(queued), "id": "job-2"})
+        running.is_queued = False
+        running.is_started = True
+        jobs_by_id = {"job-1": queued, "job-2": running}
+        queue = MagicMock()
+        queue.job_ids = ["job-1", "job-2", "gone"]
+        queue.fetch_job.side_effect = jobs_by_id.get
+        app.dependency_overrides[get_job_queue] = lambda: queue
+        try:
+            response = client.get(
+                "/v1/jobs?status=queued", headers={"X-API-Key": api_key}
+            )
+        finally:
+            app.dependency_overrides.pop(get_job_queue, None)
+        assert response.status_code == 200
+        assert [job["task_id"] for job in response.json()] == ["job-1"]
+
+
+class TestReadinessEdgeCases:
+    def test_invalid_selenium_scheme_and_working_database(self, client):
+        from src.api.v1 import providers
+
+        config = SimpleNamespace(
+            integrations=SimpleNamespace(
+                redis_url="redis://localhost:6379/0",
+                selenium_remote_url="ftp://selenium:4444",
+            ),
+            generation=SimpleNamespace(mode="local"),
+        )
+
+        class _Session:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *exc):
+                return False
+
+            async def execute(self, _statement):
+                return None
+
+        queue = MagicMock()
+        queue.count = 0
+        app.dependency_overrides[providers.get_app_config] = lambda: config
+        app.dependency_overrides[providers.get_job_queue_factory] = lambda: (
+            lambda: queue
+        )
+        try:
+            with (
+                patch("redis.Redis.from_url", return_value=MagicMock()),
+                patch(
+                    "src.api.v1.routers.health.get_sessionmaker",
+                    return_value=lambda: _Session(),
+                ),
+            ):
+                response = client.get("/v1/ready")
+        finally:
+            app.dependency_overrides.pop(providers.get_app_config, None)
+            app.dependency_overrides.pop(providers.get_job_queue_factory, None)
+        components = response.json()["components"]
+        assert components["database"]["status"] is True
+        assert components["selenium"]["status"] is False

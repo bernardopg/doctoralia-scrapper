@@ -28,7 +28,7 @@ WORKDIR /app
 # Poetry lives in its own virtualenv and never reaches the final image.
 COPY pyproject.toml poetry.lock ./
 RUN python -m venv /opt/poetry && \
-    /opt/poetry/bin/pip install --no-cache-dir "poetry==2.5.1" "poetry-plugin-export==1.10.1" && \
+    /opt/poetry/bin/pip install --no-cache-dir "poetry==2.5.2" "poetry-plugin-export==1.10.2" && \
     /opt/poetry/bin/poetry export --only main --without-hashes \
         --format=requirements.txt --output /tmp/requirements.txt
 

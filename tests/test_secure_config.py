@@ -70,3 +70,36 @@ def test_whitespace_password_raises_value_error(tmp_path: Path):
     cfg_file = tmp_path / "config.json"
     with pytest.raises(ValueError, match="encryption password must be provided"):
         SecureConfig(cfg_file, password="   ")
+
+
+class TestSecureConfigBranches:
+    def test_salt_is_reused_and_bad_ciphertext_is_kept(self, tmp_path):
+        from src.secure_config import ENCRYPTED_PREFIX, SecureConfig
+
+        config_file = tmp_path / "config.json"
+        first = SecureConfig(config_file, password="pw-one")
+        second = SecureConfig(config_file, password="pw-one")
+        assert first._get_or_create_salt() == second._get_or_create_salt()
+
+        broken = {"api_key": f"{ENCRYPTED_PREFIX}not-a-token"}
+        assert second.decrypt_sensitive_data(broken) == broken
+
+    def test_missing_and_corrupt_files_load_as_empty(self, tmp_path):
+        from src.secure_config import SecureConfig
+
+        config_file = tmp_path / "config.json"
+        secure = SecureConfig(config_file, password="pw")
+        assert secure.load_secure_config() == {}
+        config_file.write_text("{", encoding="utf-8")
+        assert secure.load_secure_config() == {}
+
+    def test_sanitize_and_telegram_validation(self):
+        from src.secure_config import ENCRYPTED_PREFIX, ConfigValidator
+
+        assert ConfigValidator.sanitize_input("") == ""
+        assert ConfigValidator.validate_telegram_config(f"{ENCRYPTED_PREFIX}abc", "1")
+        assert ConfigValidator.validate_telegram_config(
+            "123:abc", f"{ENCRYPTED_PREFIX}xyz"
+        )
+        assert not ConfigValidator.validate_telegram_config("123:abc", "chat")
+        assert ConfigValidator.validate_telegram_config("123:abc", "@canal")

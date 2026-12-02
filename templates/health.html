@@ -39,7 +39,7 @@
 </div>
 
 <div class="dashboard-grid"
-  style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+  style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 20px;">
   <!-- Component Status -->
   <div class="card">
     <div class="card-header">
@@ -101,14 +101,18 @@
 
   .health-meta {
     display: flex;
-    gap: 24px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 24px;
     color: var(--text-secondary, #8e8e93);
     font-size: 14px;
   }
 
   .meta-item {
     display: flex;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    min-width: 0;
   }
 
   .meta-value {
@@ -122,7 +126,20 @@
     gap: 12px;
   }
 
+  .component-item > * {
+    min-width: 0;
+  }
+
+  .component-name {
+    overflow-wrap: anywhere;
+  }
+
+  .component-name > div > :first-child {
+    white-space: nowrap;
+  }
+
   .component-item {
+    gap: 12px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -147,18 +164,18 @@
   }
 
   .status-healthy {
-    background: rgba(52, 199, 89, 0.15);
-    color: #34c759;
+    background: var(--apple-green-soft);
+    color: var(--apple-green);
   }
 
   .status-unhealthy {
-    background: rgba(255, 59, 48, 0.15);
-    color: #ff3b30;
+    background: var(--apple-red-soft);
+    color: var(--apple-red);
   }
 
   .status-degraded {
-    background: rgba(255, 149, 0, 0.15);
-    color: #ff9500;
+    background: var(--apple-orange-soft);
+    color: var(--apple-orange);
   }
 
   .metrics-grid {

@@ -591,12 +591,10 @@ class TelegramScheduleService:
     def _is_valid_time_of_day(value: Optional[str]) -> bool:
         if not value or ":" not in value:
             return False
-        parts = value.split(":", 1)
-        if len(parts) != 2:
-            return False
+        hour_text, minute_text = value.split(":", 1)
         try:
-            hour = int(parts[0])
-            minute = int(parts[1])
+            hour = int(hour_text)
+            minute = int(minute_text)
         except ValueError:
             return False
         return 0 <= hour <= 23 and 0 <= minute <= 59

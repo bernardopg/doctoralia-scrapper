@@ -1,5 +1,6 @@
 """Opt-in PostgreSQL backend end to end on a disposable database (REL-05)."""
 
+import asyncio
 import json
 import os
 
@@ -285,3 +286,58 @@ def test_new_snapshots_record_collection_timezone():
     parsed = datetime.fromisoformat(payload["extraction_timestamp"])
     # Naive timestamps are rejected by reconciliation as ambiguous.
     assert parsed.tzinfo is not None
+
+
+@pytest.mark.asyncio
+async def test_storage_errors_and_cleared_drafts(database, tmp_path):
+    from src.db.review_store import StorageError, save_draft, workspace_id_for
+
+    with pytest.raises(StorageError, match="does not exist"):
+        await workspace_id_for(database, "missing")
+    with pytest.raises(StorageError, match="not stored"):
+        await save_draft(database, "ws-rel05", URL, "doctoralia:404", "Oi", 1)
+
+    write_snapshot(tmp_path, "a.json", 1, [review(1, "Primeiro")])
+    await sync_directory(database, "ws-rel05", tmp_path)
+    await save_draft(database, "ws-rel05", URL, "doctoralia:1", None, 2)
+    drafts = await approved_drafts(database, "ws-rel05")
+    assert drafts[(URL, "doctoralia:1")] is None
+
+
+def test_unstarted_runner_closes_quietly():
+    from src.db.review_store import StorageRunner
+
+    StorageRunner("postgresql+asyncpg://unused/db").close()
+
+
+def test_cli_syncs_exports_and_rejects_unknown_workspace(
+    dsn, tmp_path, monkeypatch, capsys
+):
+    from src.db.review_store import main
+
+    async def prepare():
+        await drop_db(dsn)
+        await init_db(dsn)
+        engine = create_async_engine(dsn)
+        async with engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "INSERT INTO workspaces (id,name,slug) VALUES "
+                    "('ws-cli','Default','default')"
+                )
+            )
+        await engine.dispose()
+
+    asyncio.run(prepare())
+    monkeypatch.setenv("DATABASE_URL", dsn)
+    write_snapshot(tmp_path, "a.json", 1, [review(1, "Primeiro")])
+    try:
+        main(["sync", "--data-dir", str(tmp_path)])
+        assert "reconciled" in json.loads(capsys.readouterr().out)
+        main(["export-drafts", "--data-dir", str(tmp_path)])
+        assert json.loads(capsys.readouterr().out)["files"] == 0
+        with pytest.raises(SystemExit) as excinfo:
+            main(["sync", "--workspace", "missing", "--data-dir", str(tmp_path)])
+        assert excinfo.value.code == 2
+    finally:
+        asyncio.run(drop_db(dsn))

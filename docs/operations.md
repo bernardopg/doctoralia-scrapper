@@ -97,6 +97,35 @@ Exemplo simples:
 tar -czf backup_$(date +%Y%m%d).tgz data config/config.json
 ```
 
+### Atualizar o PostgreSQL de 18 para 19
+
+A partir da 2.9.0 o serviço `db` usa `postgres:19-alpine`. O PostgreSQL não lê
+os arquivos de dados de outra versão principal: a imagem nova cria um cluster
+vazio em `19/docker`, ao lado do antigo (`18/docker`), no mesmo volume
+`db-data`. Sem a migração abaixo, a stack sobe com o banco vazio.
+
+Faça nesta ordem, antes de trocar a imagem:
+
+```bash
+# 1. Com a stack antiga no ar, exporte tudo.
+docker compose exec -T db pg_dumpall -U "$POSTGRES_USER" > backup-pg18.sql
+
+# 2. Atualize o código e suba só o banco novo.
+docker compose stop api worker dashboard
+docker compose up -d db
+
+# 3. Importe o backup no cluster novo.
+docker compose exec -T db psql -U "$POSTGRES_USER" -d postgres < backup-pg18.sql
+
+# 4. Suba o restante.
+docker compose up -d --build
+```
+
+Confira o resultado com
+`docker compose exec db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c '\dt'`.
+O diretório `18/docker` continua no volume: apague-o só depois de validar a
+stack. Para voltar atrás, restaure `image: postgres:18-alpine` e suba de novo.
+
 ## Troubleshooting
 
 | Sintoma | Verificar |

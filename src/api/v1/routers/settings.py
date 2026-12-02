@@ -150,6 +150,21 @@ def _config_to_settings_model(config, *, mask_secrets: bool = False) -> Settings
     )
 
 
+def _kept_openai_keys(settings: SettingsModel) -> frozenset[str]:
+    """Name the OpenAI key fields the client sent back masked.
+
+    A masked value means "keep what is stored". The stored key may come from
+    the environment and need not match the format expected from a key typed
+    in the form, so its format is not checked again.
+    """
+    kept = set()
+    if is_masked_secret(settings.security.openai_api_key):
+        kept.add("security")
+    if is_masked_secret(settings.generation.openai_api_key):
+        kept.add("generation")
+    return frozenset(kept)
+
+
 def _preserve_masked_settings(settings: SettingsModel, config) -> SettingsModel:
     if is_masked_secret(settings.telegram.token):
         settings.telegram.token = config.telegram.token
@@ -172,7 +187,9 @@ def _preserve_masked_settings(settings: SettingsModel, config) -> SettingsModel:
     return settings
 
 
-def _validate_settings(settings: SettingsModel) -> dict:
+def _validate_settings(
+    settings: SettingsModel, kept_openai_keys: frozenset[str] = frozenset()
+) -> dict:
     from src.secure_config import ConfigValidator
 
     errors: list[str] = []
@@ -208,14 +225,16 @@ def _validate_settings(settings: SettingsModel) -> dict:
     ):
         errors.append("Webhook signing secret must be at least 8 characters long")
     if (
-        settings.security.openai_api_key
+        "security" not in kept_openai_keys
+        and settings.security.openai_api_key
         and not settings.security.openai_api_key.startswith("sk-")
     ):
         errors.append("OpenAI API key must start with 'sk-'")
     if settings.generation.mode not in valid_generation_modes:
         errors.append("Generation mode must be local, openai, gemini or claude")
     if (
-        settings.generation.openai_api_key
+        "generation" not in kept_openai_keys
+        and settings.generation.openai_api_key
         and not settings.generation.openai_api_key.startswith("sk-")
     ):
         errors.append("Generation OpenAI API key must start with 'sk-'")
@@ -305,8 +324,9 @@ async def update_settings(
     config=Depends(get_app_config),
 ):
     try:
+        kept_openai_keys = _kept_openai_keys(settings)
         settings = _preserve_masked_settings(settings, config)
-        validation = _validate_settings(settings)
+        validation = _validate_settings(settings, kept_openai_keys)
         if not validation["valid"]:
             return SettingsResponse(
                 success=False,
@@ -436,8 +456,9 @@ async def validate_settings_endpoint(
     settings: SettingsModel,
     config=Depends(get_app_config),
 ):
+    kept_openai_keys = _kept_openai_keys(settings)
     settings = _preserve_masked_settings(settings, config)
-    validation = _validate_settings(settings)
+    validation = _validate_settings(settings, kept_openai_keys)
     if validation["valid"]:
         return SettingsResponse(
             success=True,

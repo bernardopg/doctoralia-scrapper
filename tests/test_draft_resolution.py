@@ -318,3 +318,60 @@ async def test_cli_lists_and_reports_stale_decisions(database, monkeypatch, caps
         )
     assert exit_info.value.code == 2
     assert "draft revision is 1" in capsys.readouterr().err
+
+
+@pytest.mark.asyncio
+async def test_single_review_listing_and_choose_edge_cases(database):
+    await import_drafts(database, "rel03-a", "First draft", "Second draft")
+    review = await only_review(database)
+    review_id = review["review_id"]
+    conflict = review["pending"][0]
+
+    single = await list_pending(database, "rel03-a", review_id=review_id)
+    assert [item["review_id"] for item in single["reviews"]] == [review_id]
+    with pytest.raises(ResolutionError, match="review not found"):
+        await list_pending(database, "rel03-a", review_id="missing-review")
+
+    async with database.begin() as conn:
+        await conn.execute(
+            text(
+                "UPDATE snapshot_rejections SET payload=CAST('[]' AS JSON) "
+                "WHERE id=:id"
+            ),
+            {"id": conflict["rejection_id"]},
+        )
+    with pytest.raises(ResolutionError, match="no usable draft"):
+        await resolve(
+            database,
+            "rel03-a",
+            review_id,
+            "choose",
+            "ana",
+            1,
+            rejection_id=conflict["rejection_id"],
+        )
+
+    async with database.begin() as conn:
+        await conn.execute(
+            text(
+                "UPDATE snapshot_rejections SET payload=CAST(:p AS JSON) WHERE id=:id"
+            ),
+            {
+                "p": json.dumps({"generated_response": "Chosen draft"}),
+                "id": conflict["rejection_id"],
+            },
+        )
+        await conn.execute(
+            text("DELETE FROM review_drafts WHERE review_id=:id"), {"id": review_id}
+        )
+    result = await resolve(
+        database,
+        "rel03-a",
+        review_id,
+        "choose",
+        "ana",
+        0,
+        rejection_id=conflict["rejection_id"],
+    )
+    assert result["resolved_body"] == "Chosen draft"
+    assert result["revision"] == 1

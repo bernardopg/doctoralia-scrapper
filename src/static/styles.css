@@ -36,11 +36,11 @@
   --apple-blue-hover: #0F5271;
   --apple-blue-soft: rgba(20, 108, 148, 0.10);
   --apple-purple: #6750A4;
-  --apple-green: #16803F;
+  --apple-green: #12733A;
   --apple-green-soft: rgba(22, 128, 63, 0.10);
-  --apple-red: #C53327;
+  --apple-red: #B42C21;
   --apple-red-soft: rgba(197, 51, 39, 0.10);
-  --apple-orange: #B25E00;
+  --apple-orange: #9A5200;
   --apple-orange-soft: rgba(178, 94, 0, 0.10);
   --apple-yellow: #96700A;
 
@@ -50,7 +50,7 @@
   --gray-200: #E1E9E6;
   --gray-300: #CBD8D3;
   --gray-400: #93A5A0;
-  --gray-500: #647770;
+  --gray-500: #55675F;
   --gray-600: #475852;
   --gray-700: #31413B;
   --gray-800: #1E2B26;
@@ -65,7 +65,7 @@
   --surface-sunken: #F0F5F3;
   --text-primary: #101A15;
   --text-secondary: #475852;
-  --text-tertiary: #647770;
+  --text-tertiary: #55675F;
   --text-on-brand: #FFFFFF;
   --border-color: #E0E8E4;
   --border-strong: #CBD8D3;
@@ -796,6 +796,28 @@ code {
   min-width: 0;
 }
 
+.status-refresh-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-tertiary);
+  width: 34px;
+  height: 34px;
+  margin: -6px -8px -6px 0;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.status-refresh-btn:hover {
+  background: var(--sidebar-hover);
+  color: var(--text-primary);
+}
+
 .status-dot {
   width: 8px;
   height: 8px;
@@ -1239,7 +1261,9 @@ code {
   color: var(--text-tertiary);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  min-width: 0;
 }
 
 .stat-icon {
@@ -1964,7 +1988,7 @@ select.form-control {
   border-bottom: 1px solid var(--divider-color);
   color: var(--text-primary);
   vertical-align: middle;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .table tbody tr {
@@ -2749,7 +2773,8 @@ select.form-control {
 /* Dark mode: date/time picker icons */
 :root[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
 :root[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator {
-  filter: invert(0.85);
+  /* color-scheme: dark already draws a light icon; only lift its opacity. */
+  opacity: 0.85;
 }
 
 /* Dark mode: full scrollbar track */
@@ -2786,4 +2811,211 @@ select.form-control {
 
 #responses-filters .form-row + .form-row {
   margin-top: 12px;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   19 · LAYOUT HARDENING
+   Long words, orphan cards, compact phone header, touch targets.
+   ═══════════════════════════════════════════════════════════════════ */
+
+body {
+  overflow-wrap: break-word;
+}
+
+/* User-written text (reviews, replies, file names) may hold one very long
+   token; let it break anywhere instead of widening the page. */
+.review-text,
+.user-text,
+.response-comment,
+.result-item,
+.timeline-item,
+.list-item {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.card,
+.card-body,
+.dashboard-grid > * {
+  min-width: 0;
+}
+
+/* Filter buttons sit clear of the last field. */
+.form-row + .flex,
+.form-row + .form-actions,
+.form-row + .btn {
+  margin-top: 16px;
+}
+
+/* Status pills stay on one line. */
+.badge,
+.history-status-pill,
+.report-status-pill,
+.component-status {
+  white-space: nowrap;
+}
+
+/* Six counters: two full rows of three, or one row on wide screens. */
+.stats-grid:has(> :nth-child(6):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (min-width: 1500px) {
+  .stats-grid:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* Five counters on a mid-size screen leave one alone on the last row. */
+@media (min-width: 769px) and (max-width: 1499px) {
+  .stats-grid:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .stats-grid:has(> :nth-child(5):last-child) > * {
+    grid-column: span 2;
+  }
+
+  .stats-grid:has(> :nth-child(5):last-child) > :nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+
+.stats-grid.stats-grid-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 1500px) {
+  .stats-grid.stats-grid-pair {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .stats-grid,
+  .stats-grid:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* An odd last counter fills the row instead of leaving a hole. */
+  .stats-grid > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+
+  .stat-header {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Header: title, language and theme on the first line; page actions
+     share the second one. History and settings stay in the menu. */
+  .top-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .top-bar-actions {
+    display: contents;
+  }
+
+  .top-bar-title {
+    order: 0;
+    /* Leaves room for the menu button, the language select and the theme
+       toggle, so the page actions always wrap to the second line. */
+    flex: 1 0 calc(100% - 182px);
+    min-width: 0;
+    min-height: 44px;
+    margin-left: 56px;
+    display: flex;
+    align-items: center;
+    font-size: 17px;
+    line-height: 1.2;
+  }
+
+  .top-bar-actions > .toolbar-select {
+    order: 1;
+    flex: 0 0 auto;
+    width: 66px;
+    padding: 0 8px;
+  }
+
+  .top-bar-actions > .theme-toggle {
+    order: 2;
+  }
+
+  .top-bar-actions > .icon-btn:not(.theme-toggle) {
+    display: none;
+  }
+
+  .top-bar-actions > .btn,
+  .top-bar-actions > a.btn {
+    order: 3;
+    width: auto;
+    flex: 1 1 40%;
+    min-width: 0;
+    padding-inline: 12px;
+  }
+
+  .top-bar-actions > #scrape-status-indicator {
+    order: 4;
+  }
+
+  .btn {
+    white-space: normal;
+    text-align: center;
+  }
+
+  /* Button rows share the line while they fit, then stack. */
+  .flex:has(> .btn:not(.btn-sm):not(.btn-icon)) {
+    flex-wrap: wrap;
+  }
+
+  .flex > .btn:not(.btn-sm):not(.btn-icon) {
+    width: auto;
+    flex: 1 1 auto;
+  }
+}
+
+/* Checkboxes and radios: a comfortable hit area on touch screens. */
+@media (hover: none), (max-width: 768px) {
+  input[type="checkbox"],
+  input[type="radio"] {
+    min-width: 22px;
+    min-height: 22px;
+  }
+
+  .btn-sm {
+    min-height: 40px;
+  }
+}
+
+.btn-icon {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.report-line-item > .flex {
+  flex-shrink: 0;
+}
+
+.table td:first-child {
+  min-width: 168px;
+}
+
+/* The menu button floats over the drawer on small screens: keep the logo
+   clear of it. */
+@media (max-width: 1024px) {
+  .sidebar-header {
+    padding-left: 72px;
+  }
 }

@@ -250,7 +250,7 @@
       <div id="profiles-detail-header" class="mb-3 text-secondary">Selecione um perfil para visualizar os detalhes.
       </div>
 
-      <div class="stats-grid" style="margin-bottom: 20px;">
+      <div class="stats-grid stats-grid-pair" style="margin-bottom: 20px;">
         <div class="stat-card">
           <div class="stat-header"><span class="stat-label">Rastreios</span>
             <div class="stat-icon blue"><i class="fas fa-wave-square"></i></div>
@@ -490,7 +490,7 @@
           </div>
         </div>
         <div class="text-secondary" style="font-size:13px; margin:6px 0 10px;">${dashboardReviewDate(review.date)} • ${dashboardEscape(review.rating || '-')} ★</div>
-          <div style="font-size:14px; margin-bottom:8px;">${dashboardEscape(review.comment)}</div>
+          <div class="user-text" style="font-size:14px; margin-bottom:8px;">${dashboardEscape(review.comment)}</div>
           ${review.generated_response ? `<div style="padding:12px; background: var(--bg-secondary); border-radius: var(--radius-md); font-size:13px;"><strong>Sugestão salva:</strong><br>${dashboardEscape(review.generated_response)}</div>` : ''}
       </div>
     `).join('');

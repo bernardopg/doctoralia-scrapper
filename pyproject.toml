@@ -62,7 +62,7 @@ packages = [{include = "src"}]
 python = ">=3.11.5,<4.0"
 anyio = "^4.15.1"
 beautifulsoup4 = "^4.14.3"
-cryptography = "^50.0.1"
+cryptography = "^51.0.0"
 filelock = "^4.3.1"
 nltk = "^3.10.4"
 certifi = "^2026.11.20"
@@ -93,7 +93,7 @@ websocket-client = "^1.9.0"
 wsproto = "^1.3.2"
 attrs = ">=23.1,<27.0" # Version from your lock file, adjusted for poetry
 fastapi = "^0.165.0"
-uvicorn = {extras = ["standard"], version = ">=0.54.0,<0.55"}
+uvicorn = {extras = ["standard"], version = ">=0.55.0,<0.56"}
 pydantic = "^2.14.4"
 flask = "^3.1.3"
 flask-cors = "^6.0.5"
@@ -152,6 +152,20 @@ warn_unused_configs = true
 ignore_missing_imports = true
 disallow_untyped_defs = false
 check_untyped_defs = true
+
+[tool.coverage.run]
+source = ["src"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 100
+exclude_also = [
+    'if __name__ == "__main__":',
+    "raise NotImplementedError",
+    "if TYPE_CHECKING:",
+    "@(abc\\.)?abstractmethod",
+]
 
 [tool.pytest.ini_options]
 minversion = "6.0"

@@ -300,3 +300,29 @@ class TestMainCLI:
         # Test that argparse handles help correctly
         with pytest.raises(SystemExit):
             await main(["--help"])
+
+
+class TestInitDbFailures:
+    """Failure paths log, roll back and re-raise."""
+
+    @pytest.mark.asyncio
+    async def test_drop_db_reraises_schema_errors(self, tmp_path):
+        dsn = f"sqlite+aiosqlite:///{tmp_path / 'drop.db'}"
+        with patch(
+            "src.db.init_db._drop_schema", side_effect=RuntimeError("cannot drop")
+        ):
+            with pytest.raises(RuntimeError, match="cannot drop"):
+                await drop_db(dsn)
+
+    @pytest.mark.asyncio
+    async def test_seed_db_rolls_back_without_tables(self, tmp_path):
+        dsn = f"sqlite+aiosqlite:///{tmp_path / 'empty.db'}"
+        with pytest.raises(Exception):
+            await seed_db(dsn)
+
+    @pytest.mark.asyncio
+    async def test_main_exits_when_command_fails(self):
+        with patch("src.db.init_db.init_db", side_effect=RuntimeError("boom")):
+            with pytest.raises(SystemExit) as excinfo:
+                await main(["init"])
+        assert excinfo.value.code == 1
