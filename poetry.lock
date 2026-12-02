@@ -4596,14 +4596,14 @@ jeepney = ">=0.6"
 
 [[package]]
 name = "selenium"
-version = "4.53.0"
+version = "4.54.0"
 description = "Official Python bindings for Selenium WebDriver"
 optional = false
 python-versions = ">=3.10"
 groups = ["main"]
 files = [
-    {file = "selenium-4.53.0-py3-none-any.whl", hash = "sha256:f0906a56324f5dfb19b87971a7cfd2162ea473e5afa25ee458aaa5a3816b98ac"},
-    {file = "selenium-4.53.0.tar.gz", hash = "sha256:efb45b129cbd7f46da99c82e7d327978bda29ed987223465c341f96404a86a2c"},
+    {file = "selenium-4.54.0-py3-none-any.whl", hash = "sha256:8345ac0da0f62171f234baf4e2f7b85a92a5aafa47f9a5be281e3a94137dcd7a"},
+    {file = "selenium-4.54.0.tar.gz", hash = "sha256:ed5ad5a8c77372ac824ed736ac627d02f41c5bf38be33467f15aaf5a4e038888"},
 ]
 
 [package.dependencies]
@@ -5963,4 +5963,4 @@ type = ["pytest-mypy (>=1.0.1) ; platform_python_implementation != \"PyPy\""]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11.5,<4.0"
-content-hash = "d5b7dc75c3b78abccda3c08113a3042c081a17be27d1981cd9d242542350f8ea"
+content-hash = "042d497d45bb3350abfeed5f11bc3a7615fe8a3815498cc7d352f33deb7cb798"
