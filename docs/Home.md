@@ -1,4 +1,4 @@
-![Doctoralia Scrapper banner](assets/banner.svg)
+![Doctoralia Scrapper: da avaliação à resposta, no automático](assets/brand/banner.png)
 
 # Doctoralia Scrapper Wiki
 
@@ -23,32 +23,51 @@ Doctoralia Scrapper é uma plataforma Docker-first para coletar reviews do Docto
 | Entender atualizações, releases e alertas automáticos | [Automação](automation.md) |
 | Preparar deploy | [Deployment](deployment.md) |
 | Ajustar templates e mensagens | [Templates](templates.md) |
-| Melhorar a vitrine do repositório | [About & Repo Metadata](about.md) |
+| Usar o logo, as cores e o media kit | [Marca e media kit](brand.md) |
+| Conferir a descrição e os tópicos do repositório | [Sobre o repositório](about.md) |
 
 ## Mapa visual do sistema
 
-![Workflow principal da plataforma](assets/workflow-platform.svg)
+![Arquitetura: entradas, núcleo e saídas da stack](assets/architecture.svg)
 
 ## Tour visual
 
 <table>
   <tr>
     <td width="50%">
-      <a href="assets/dashboard-overview.png">
-        <img src="assets/dashboard-overview.png" alt="Screenshot da página Overview do dashboard" width="100%">
+      <a href="assets/dashboard-responses.png">
+        <img src="assets/dashboard-responses.png" alt="Fila de respostas do dashboard, com avaliações pendentes e campo para a sugestão" width="100%">
       </a>
     </td>
     <td width="50%">
-      <a href="assets/dashboard-notifications.png">
-        <img src="assets/dashboard-notifications.png" alt="Screenshot da página de agendamentos Telegram do dashboard" width="100%">
+      <a href="assets/dashboard-telegram.png">
+        <img src="assets/dashboard-telegram.png" alt="Página de agendamentos Telegram do dashboard" width="100%">
       </a>
     </td>
   </tr>
   <tr>
-    <td><strong>Workspace Overview</strong><br>Visão consolidada de perfis, reviews, pendências, histórico e saúde operacional.</td>
-    <td><strong>Telegram Scheduling</strong><br>Formulário completo para recorrência, scraping, geração, anexos, health e histórico persistido.</td>
+    <td><strong>Fila de respostas</strong><br>Avaliações pendentes, sugestão por template e rascunho salvo para revisão.</td>
+    <td><strong>Agendamentos Telegram</strong><br>Recorrência, teste rápido do bot, anexos e histórico persistido.</td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <a href="assets/dashboard-profiles.png">
+        <img src="assets/dashboard-profiles.png" alt="Página de perfis monitorados, com resumo e linha do tempo" width="100%">
+      </a>
+    </td>
+    <td width="50%">
+      <a href="assets/dashboard-reports.png">
+        <img src="assets/dashboard-reports.png" alt="Página de relatórios, com tendência de snapshots e pendências" width="100%">
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td><strong>Perfis monitorados</strong><br>Nota média, pendências e evolução de cada perfil.</td>
+    <td><strong>Relatórios</strong><br>Tendência, inventário de snapshots e exportação em CSV e JSON.</td>
   </tr>
 </table>
+
+As capturas usam dados fictícios.
 
 ## Escolha sua trilha
 

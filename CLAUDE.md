@@ -282,5 +282,7 @@ pytest tests/test_scraper.py -k "test_method_name" -v
 - n8n workflows: `docs/n8n.md` + `examples/n8n/`
 - Deployment guide: `docs/deployment.md`
 - Operations runbook: `docs/operations.md`
-- Repository automation (Dependabot queue, release train, health): `docs/automation.md`
+- Repository automation (Dependabot queue, release train, health, site deploy): `docs/automation.md`
+- Brand (logo, palette, typography, media kit): `docs/brand.md`
+- Site: sources in `site/`, generator `scripts/site/build.py` (`make site`), published by `.github/workflows/site.yml`
 - Changelog: `CHANGELOG.md`

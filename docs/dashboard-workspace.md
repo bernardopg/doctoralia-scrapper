@@ -5,13 +5,39 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="assets/dashboard-overview.png" alt="Overview do dashboard" width="100%">
+      <a href="assets/dashboard-responses.png">
+        <img src="assets/dashboard-responses.png" alt="Fila de respostas do dashboard, com avaliações pendentes e campo para a sugestão" width="100%">
+      </a>
     </td>
     <td width="50%">
-      <img src="assets/dashboard-notifications.png" alt="Agendamentos Telegram no dashboard" width="100%">
+      <a href="assets/dashboard-telegram.png">
+        <img src="assets/dashboard-telegram.png" alt="Página de agendamentos Telegram do dashboard" width="100%">
+      </a>
     </td>
   </tr>
+  <tr>
+    <td><strong>Fila de respostas</strong><br>Avaliações pendentes, sugestão por template e rascunho salvo para revisão.</td>
+    <td><strong>Agendamentos Telegram</strong><br>Recorrência, teste rápido do bot, anexos e histórico persistido.</td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <a href="assets/dashboard-profiles.png">
+        <img src="assets/dashboard-profiles.png" alt="Página de perfis monitorados, com resumo e linha do tempo" width="100%">
+      </a>
+    </td>
+    <td width="50%">
+      <a href="assets/dashboard-reports.png">
+        <img src="assets/dashboard-reports.png" alt="Página de relatórios, com tendência de snapshots e pendências" width="100%">
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td><strong>Perfis monitorados</strong><br>Nota média, pendências e evolução de cada perfil.</td>
+    <td><strong>Relatórios</strong><br>Tendência, inventário de snapshots e exportação em CSV e JSON.</td>
+  </tr>
 </table>
+
+As capturas usam dados fictícios.
 
 ## O papel do dashboard
 

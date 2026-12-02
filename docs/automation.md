@@ -10,14 +10,15 @@ notificado só quando algo precisa de decisão ou correção.
 
 | Quando (America/Sao_Paulo) | O que acontece | Workflow |
 | --- | --- | --- |
-| Segunda 06:00 | O Dependabot abre no máximo dois PRs por ecossistema (pip, GitHub Actions, Docker): um com as atualizações major e um com todas as outras. | `.github/dependabot.yml` |
+| Segunda 06:00 | O Dependabot abre, em geral, até dois PRs por ecossistema (pip, GitHub Actions, Docker): um com as atualizações minor e patch e um com as major. Uma atualização fora dos grupos chega em PR próprio e passa pela mesma fila. | `.github/dependabot.yml` |
 | Minutos depois | A verificação completa roda em cada PR. | `ci.yml`, `docker.yml`, `codeql.yml` |
 | Ao fim de cada verificação | A fila mescla um PR por vez, depois que a verificação passou em um commit atualizado com a `main`. | `dependabot-queue.yml` |
 | Fila vazia, 2 h depois do PR mais novo | O release train prepara o commit de release no branch `release/vX.Y.Z` e inicia a verificação dele. | `auto-release.yml` |
 | Verificação da release verde | O release train leva a `main` para esse commit, cria a tag e dispara a publicação. | `auto-release.yml` |
-| Logo depois | Pacote no PyPI, imagens `api` e `worker` no GHCR, GitHub Release. Falha gera alerta. | `release.yml` |
-| Domingo 09:00 | Health check: CI e stack Docker na `main`, última release no GitHub, PyPI e GHCR. | `health.yml` |
-| A cada hora | Branches mesclados são apagados, checks ausentes na `main` são iniciados, `main` vermelha gera alerta. | `maintenance.yml` |
+| Logo depois | Pacote no PyPI, imagens `api` e `worker` no GHCR, GitHub Release e o site com a nova versão. Falha gera alerta. | `release.yml`, `site.yml` |
+| Domingo 09:00 | Health check: CI e stack Docker na `main`, última release no GitHub, PyPI e GHCR, site no ar e certificado TLS. | `health.yml` |
+| A cada hora | Branches mesclados são apagados, checks e o deploy do site ausentes na `main` são iniciados, `main` vermelha gera alerta. | `maintenance.yml` |
+| A cada commit na `main` que muda o site | O site é gerado e publicado na Hostinger, com backup, smoke test e rollback. | `site.yml` |
 
 ## Verificação completa
 
@@ -118,8 +119,8 @@ verificação completa roda nele.
 
 **Publicar.** Com os três checks verdes nesse commit, o train avança a `main`
 para ele (fast-forward: é o mesmo commit que foi verificado), cria a tag
-anotada, apaga o branch e dispara o `release.yml` e a publicação das imagens
-`latest`. Se a verificação falhar, os jobs rodam mais uma vez; na segunda
+anotada, apaga o branch e dispara o `release.yml`, a publicação das imagens
+`latest` e o deploy do site. Se a verificação falhar, os jobs rodam mais uma vez; na segunda
 falha, um alerta é aberto. Se a `main` mudar antes disso, o branch é descartado
 e preparado de novo.
 
@@ -133,6 +134,40 @@ Pausar o train: `gh variable set AUTO_RELEASE --body false`. Retomar:
 `gh variable delete AUTO_RELEASE`. Lançar à mão a qualquer momento:
 `gh workflow run auto-release.yml -f bump=minor -f force=true`.
 
+## Site
+
+`site.yml` gera o site com `scripts/site/build.py` (a landing em `site/`, mais
+`docs/` e os guias da raiz) e o publica em
+<https://doctoralia-scrapper.bebitterbebetter.com.br>, um subdomínio na
+hospedagem compartilhada da Hostinger. Em pull requests ele só gera o site e
+roda os testes do gerador; o build falha se uma página aponta para um arquivo
+que não existe.
+
+O deploy roda só na `main`, pelo ambiente `hostinger-site`:
+
+1. **Guarda do caminho.** O workflow recusa qualquer `HOSTINGER_SITE_PATH` que
+   não termine em `public_html/doctoralia-scrapper`, e o servidor precisa ter
+   nesse diretório o arquivo marcador `.doctoralia-scrapper-site-root`. Uma
+   variável errada não consegue sincronizar por cima de outro site da conta.
+2. **Backup.** O site no ar vai para
+   `~/backups/doctoralia-scrapper-site/site-<data>.tgz`; ficam os cinco mais
+   novos.
+3. **rsync.** `--delete --delay-updates`, preservando o marcador e
+   `.well-known/`.
+4. **Smoke test.** Páginas principais, `revision.txt` com o commit publicado,
+   404 para página inexistente, 403 para o marcador e redirecionamento de HTTP
+   para HTTPS.
+5. **Rollback.** Se o smoke test falhar, o backup do passo 2 é restaurado e um
+   alerta é aberto.
+
+A chave SSH do ambiente é exclusiva deste deploy
+(`doctoralia-scrapper-site-deploy@github-actions` em
+`~/.ssh/authorized_keys` do servidor) e pode ser revogada sem afetar os outros
+sites. O subdomínio fica dentro do site BeBitter: o deploy daquele repositório
+lista `doctoralia-scrapper` em `subdomainDirs` para não apagar este diretório.
+
+Para gerar o site na sua máquina: `make site` (saída em `_site/`).
+
 ## Notificações
 
 A automação fica em silêncio enquanto tudo passa. Os PRs do Dependabot não têm
@@ -142,7 +177,7 @@ revisores nem responsáveis. Ela avisa o dono de duas formas, ambas no GitHub:
   (bloqueado) atribuem o PR ao dono e o mencionam.
 - **Issues `automation-alert`**, atribuídas ao dono, uma por problema:
   `release` (um job do `release.yml` falhou), `release-train`, `main-checks`
-  (a `main` está vermelha) e `health`. Falhas repetidas comentam na issue
+  (a `main` está vermelha), `health` e `site` (o deploy do site falhou). Falhas repetidas comentam na issue
   aberta uma vez por mensagem diferente; a issue fecha sozinha quando a
   execução seguinte passa.
 
@@ -156,8 +191,8 @@ Um merge feito com o `GITHUB_TOKEN` não gera evento `push` nem `closed`: nenhum
 workflow inicia na `main` e a exclusão automática do repositório pula o branch.
 A fila apaga o branch que ela mescla; o `maintenance.yml` apaga qualquer outro
 branch mesclado cuja ponta já esteja na `main` (ou cujo último commit seja o
-que foi mesclado) e inicia CI, Docker e CodeQL para um commit da `main` que
-ainda não tenha execução.
+que foi mesclado) e inicia CI, Docker, CodeQL e o deploy do site para um commit
+da `main` que ainda não tenha execução.
 
 PRs que não são do Dependabot continuam com o `auto-merge.yml`: o auto-merge
 (squash) é habilitado em todo PR não rascunho para a `main` e conclui quando os
@@ -173,11 +208,15 @@ Localmente, depois de atualizar: `git fetch --prune` e
   obrigatórios. Os nomes desses três jobs não podem mudar sem atualizar a
   proteção e a lista `REQUIRED` dos workflows de automação.
 - *Allow auto-merge* e *Automatically delete head branches* ligados.
+- *Issues* ligadas no repositório: os alertas são issues.
 - Rótulos `automerge`, `needs-review`, `needs-attention` e `automation-alert`
   (os workflows criam os que faltarem).
 - Variáveis de repositório opcionais: `AUTO_RELEASE` (`false` pausa o release
   train) e `AUTOMERGE_MAJOR` (`false` manda todo major para revisão).
 - Segredos: `PYPI_TOKEN` (publicação no PyPI) e `CODECOV_TOKEN` (cobertura).
+- Ambiente `hostinger-site`, restrito à `main`: segredos `HOSTINGER_SSH_KEY` e
+  `HOSTINGER_KNOWN_HOSTS`; variáveis `HOSTINGER_HOST`, `HOSTINGER_PORT`,
+  `HOSTINGER_USER`, `HOSTINGER_SITE_PATH` e `SITE_URL`.
 - Cada workflow e job declara as próprias `permissions`, então o resultado não
   depende do padrão do `GITHUB_TOKEN` no repositório.
 
@@ -192,3 +231,4 @@ Localmente, depois de atualizar: `git fetch --prune` e
 | Issue *Release train falhou* | Veja a execução. Depois de corrigir, apague o branch `release/vX.Y.Z` (se existir) e rode `gh workflow run auto-release.yml`. |
 | Issue *Release falhou* | A tag já existe. Corrija a causa e rode `gh workflow run release.yml -f version=vX.Y.Z`. |
 | Issue *Health check semanal falhou* | O resumo da execução mostra o item que falhou. |
+| Issue *Deploy do site falhou* | Veja a execução. Se o smoke test falhou, o site anterior já foi restaurado. Depois de corrigir, rode `gh workflow run site.yml`. |

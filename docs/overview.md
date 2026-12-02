@@ -1,6 +1,6 @@
 [Wiki Home](Home.md) · [Quickstart](quickstart.md) · [Operations](operations.md) · [Telegram Notifications](telegram-notifications.md)
 
-![Workflow principal](assets/workflow-platform.svg)
+![Arquitetura: entradas, núcleo e saídas da stack](assets/architecture.svg)
 
 # Visão Geral e Arquitetura
 

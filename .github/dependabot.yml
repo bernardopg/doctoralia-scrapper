@@ -4,11 +4,14 @@ version: 2
 #
 # Every ecosystem runs on Monday morning (America/Sao_Paulo) and groups its
 # updates, so a normal week brings at most two pull requests per ecosystem:
+#   - `*-minor-and-patch`: listed first, with its update types spelled out.
+#     A first group that matched every name but only major versions left the
+#     minor and patch updates ungrouped, one pull request each;
 #   - `*-major`: major versions, kept apart so a breaking major never holds
 #     the rest of the week back;
-#   - the catch-all group: minor, patch and versions Dependabot cannot
-#     classify (calendar versions such as the `types-*` stubs);
 #   - security updates: their own group, proposed as soon as they exist.
+# An update that fits no group still arrives as its own pull request and
+# goes through the same queue.
 # The Dependabot queue (dependabot-queue.yml) merges each pull request after
 # the full verification (CI, Docker integration tests, CodeQL) passes on a
 # commit that is up to date with main. Once the queue is empty, the release
@@ -43,16 +46,19 @@ updates:
       prefix-development: "chore"
       include: "scope"
     groups:
+      python-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
       python-major:
         applies-to: version-updates
         patterns:
           - "*"
         update-types:
           - "major"
-      python:
-        applies-to: version-updates
-        patterns:
-          - "*"
       python-security:
         applies-to: security-updates
         patterns:
@@ -78,16 +84,19 @@ updates:
       prefix: "chore"
       include: "scope"
     groups:
+      github-actions-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
       github-actions-major:
         applies-to: version-updates
         patterns:
           - "*"
         update-types:
           - "major"
-      github-actions:
-        applies-to: version-updates
-        patterns:
-          - "*"
     cooldown:
       default-days: 7
 
@@ -108,15 +117,18 @@ updates:
       prefix: "chore"
       include: "scope"
     groups:
+      docker-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
       docker-major:
         applies-to: version-updates
         patterns:
           - "*"
         update-types:
           - "major"
-      docker:
-        applies-to: version-updates
-        patterns:
-          - "*"
     cooldown:
       default-days: 7

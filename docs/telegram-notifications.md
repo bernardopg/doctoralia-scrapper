@@ -1,4 +1,4 @@
-![Workflow do scheduler Telegram](assets/workflow-telegram.svg)
+![Fluxo dos relatórios no Telegram, em oito etapas](assets/telegram-flow.svg)
 
 # Telegram Notifications
 

@@ -7,7 +7,9 @@ name: Health
 #     PyPI change, a newly disclosed vulnerability in a pinned dependency);
 #   - the latest GitHub release: the tag matches the code, the wheel and the
 #     sdist are attached, PyPI serves that version and GHCR serves its api and
-#     worker images.
+#     worker images;
+#   - the site: it answers over HTTPS, shows the latest release and its TLS
+#     certificate is not about to expire.
 #
 # A failure opens (or comments on) one `automation-alert` issue assigned to the
 # owner; the next passing run closes it.
@@ -101,6 +103,46 @@ jobs:
             done
           done
 
+  site:
+    name: Site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://doctoralia-scrapper.bebitterbebetter.com.br' }}
+      MIN_CERT_DAYS: "14"
+    steps:
+      - name: The site answers and shows the latest release
+        run: |
+          set -euo pipefail
+          version=$(gh release view --json tagName --jq .tagName)
+          version=${version#v}
+          page=$(curl -fsSL --retry 3 --retry-all-errors "$SITE_URL/")
+          grep -qF "Doctoralia Scrapper" <<<"$page" || { echo "::error::$SITE_URL is not the project site"; exit 1; }
+          grep -qF "Versão $version" <<<"$page" \
+            || { echo "::error::The site does not show version $version (deploy behind the release?)"; exit 1; }
+          for path in /docs/Home.html /search-index.json /assets/brand/og-image.png; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-all-errors "$SITE_URL$path")
+            [ "$code" = 200 ] || { echo "::error::$path answered $code"; exit 1; }
+          done
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL/this-page-does-not-exist/")
+          [ "$code" = 404 ] || { echo "::error::A missing page answered $code, expected 404"; exit 1; }
+          echo "- Site: $SITE_URL mostra a versão $version (commit $(curl -fsSL "$SITE_URL/revision.txt" | cut -c1-7))" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: The TLS certificate is valid for at least two more weeks
+        run: |
+          set -euo pipefail
+          host=${SITE_URL#https://}
+          host=${host%%/*}
+          end=$(echo | openssl s_client -servername "$host" -connect "$host:443" 2>/dev/null \
+            | openssl x509 -noout -enddate | cut -d= -f2)
+          days=$(( ($(date -d "$end" +%s) - $(date +%s)) / 86400 ))
+          echo "- Certificado TLS: expira em $days dias ($end)" >> "$GITHUB_STEP_SUMMARY"
+          [ "$days" -ge "$MIN_CERT_DAYS" ] || { echo "::error::The TLS certificate of $host expires in $days days"; exit 1; }
+
   report:
     name: Report health
     if: always()
@@ -108,6 +150,7 @@ jobs:
       - ci
       - docker
       - published
+      - site
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -121,7 +164,7 @@ jobs:
           persist-credentials: false
 
       - name: Alert the owner
-        if: needs.ci.result != 'success' || needs.docker.result != 'success' || needs.published.result != 'success'
+        if: needs.ci.result != 'success' || needs.docker.result != 'success' || needs.published.result != 'success' || needs.site.result != 'success'
         uses: ./.github/actions/owner-alert
         with:
           key: health
@@ -130,12 +173,12 @@ jobs:
           body: >-
             Health check semanal: CI na main = ${{ needs.ci.result }}, stack
             Docker = ${{ needs.docker.result }}, release publicada (GitHub, PyPI,
-            GHCR) = ${{ needs.published.result }}. Veja o resumo da execução
-            para o item que falhou.
+            GHCR) = ${{ needs.published.result }}, site = ${{ needs.site.result }}.
+            Veja o resumo da execução para o item que falhou.
           token: ${{ github.token }}
 
       - name: Close a previous alert
-        if: needs.ci.result == 'success' && needs.docker.result == 'success' && needs.published.result == 'success'
+        if: needs.ci.result == 'success' && needs.docker.result == 'success' && needs.published.result == 'success' && needs.site.result == 'success'
         uses: ./.github/actions/owner-alert
         with:
           key: health

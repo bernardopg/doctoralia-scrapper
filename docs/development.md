@@ -78,6 +78,14 @@ uma ferramenta exigir, e `make deps-check` valida o lockfile. As atualizações
 semanais chegam pelo Dependabot e são mescladas e lançadas sozinhas: veja
 [Automação](automation.md).
 
+### Site e documentação
+
+O site publicado é gerado a partir de `docs/`, dos guias da raiz e de `site/`
+(landing, templates, CSS e JS). `make site` gera tudo em `_site/` e falha se
+um link interno apontar para um arquivo que não existe. Uma página nova em
+`docs/` precisa entrar em `site/navigation.json`. A marca está em
+[Marca e media kit](brand.md); o deploy, em [Automação](automation.md#site).
+
 ### Scheduler Telegram
 
 Se tocar em notificações, revise:

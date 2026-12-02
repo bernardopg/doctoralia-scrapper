@@ -1,210 +1,177 @@
 <p align="center">
-  <img src="docs/assets/banner.png" width="100%">
+  <a href="https://doctoralia-scrapper.bebitterbebetter.com.br">
+    <img src="docs/assets/brand/banner.png" alt="Doctoralia Scrapper: da avaliação à resposta, no automático" width="100%">
+  </a>
 </p>
 
 <p align="center">
-  <strong>Pipeline Docker-first para scraping de reviews, geração de respostas e relatórios Telegram com API, dashboard, Redis/RQ, Selenium e n8n.</strong>
+  <a href="https://github.com/bernardopg/doctoralia-scrapper/actions/workflows/ci.yml"><img src="https://github.com/bernardopg/doctoralia-scrapper/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/bernardopg/doctoralia-scrapper/actions/workflows/docker.yml"><img src="https://github.com/bernardopg/doctoralia-scrapper/actions/workflows/docker.yml/badge.svg?branch=main" alt="Docker"></a>
+  <a href="https://github.com/bernardopg/doctoralia-scrapper/releases/latest"><img src="https://img.shields.io/github/v/release/bernardopg/doctoralia-scrapper?color=146C94&label=release" alt="Última release"></a>
+  <a href="https://pypi.org/project/doctoralia-scrapper/"><img src="https://img.shields.io/pypi/v/doctoralia-scrapper?color=146C94" alt="PyPI"></a>
+  <img src="https://img.shields.io/badge/python-3.11%20a%203.15-146C94" alt="Python 3.11 a 3.15">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-F4B740" alt="Licença MIT"></a>
 </p>
 
 <p align="center">
-  <a href="docs/Home.md"><strong>Wiki</strong></a> ·
-  <a href="docs/quickstart.md">Quickstart</a> ·
-  <a href="docs/api.md">API REST</a> ·
+  <a href="https://doctoralia-scrapper.bebitterbebetter.com.br"><strong>Site</strong></a> ·
+  <a href="docs/quickstart.md">Início rápido</a> ·
+  <a href="docs/Home.md">Documentação</a> ·
+  <a href="docs/api.md">API</a> ·
   <a href="docs/dashboard-workspace.md">Dashboard</a> ·
-  <a href="docs/telegram-notifications.md">Telegram</a> ·
-  <a href="docs/n8n.md">n8n</a> ·
-  <a href="docs/about.md">About</a>
+  <a href="CHANGELOG.md">Novidades</a>
 </p>
 
-## Por que este projeto existe
+O **Doctoralia Scrapper** coleta as avaliações de um perfil no Doctoralia, analisa o sentimento, prepara as respostas e envia os relatórios no Telegram. Ele roda no seu ambiente, em uma stack Docker com API, dashboard, fila e navegador remoto.
 
-Este repositório organiza uma rotina operacional completa para reviews do Doctoralia. Em vez de tratar scraping como um script solto, ele une coleta, análise, geração de respostas, snapshots persistidos, histórico, observabilidade, autenticação do dashboard e distribuição por Telegram em uma mesma stack local.
+```bash
+cp .env.example .env
+cp config/config.example.json config/config.json
+docker compose up -d --build
+```
 
-## O que você encontra aqui
+API em <http://localhost:8000/docs>, dashboard em <http://localhost:5000>. O [início rápido](docs/quickstart.md) cobre o primeiro login e a primeira coleta.
 
-| Bloco       | O que faz                                                                                    |
-| ----------- | -------------------------------------------------------------------------------------------- |
-| `api`       | Expõe endpoints sync e async, settings, health, metrics e notificações Telegram              |
-| `worker`    | Processa scraping, análise, geração e snapshots em background                                |
-| `dashboard` | Workspace visual para operação diária, histórico, relatórios, perfil do operador e scheduler |
-| `redis`     | Fila RQ, métricas Redis-backed, agendamentos, locks e histórico                              |
-| `selenium`  | Navegador remoto para scraping resiliente                                                    |
-| `n8n`       | Opcional (`--profile n8n`): orquestrações externas e callbacks                                 |
+## Como funciona
 
-## Tour visual
+| Etapa | O que acontece |
+| --- | --- |
+| **1. Coleta** | Um navegador remoto (Selenium) lê o perfil público, com retry, circuit breaker e registro de coleta completa ou parcial. |
+| **2. Análise** | Cada avaliação recebe sentimento e nota de qualidade. As que estão sem resposta entram na fila. |
+| **3. Resposta** | Templates geram um rascunho por avaliação. Você revisa, ajusta e publica. Nada é publicado sozinho. |
+| **4. Relatório** | Agendamentos enviam o resumo no Telegram, com anexos em CSV, TXT ou JSON e o estado da stack. |
+
+## Recursos
+
+- **API REST**: execução síncrona em `/v1/scrape:run` ou jobs assíncronos com idempotência e callback assinado.
+- **Dashboard**: perfis monitorados, fila de respostas, histórico de snapshots e relatórios, com login e tema claro ou escuro.
+- **Agendamentos no Telegram**: recorrência por perfil, coleta nova antes do envio, anexos e histórico de cada execução.
+- **n8n**: webhook dedicado e [workflows de exemplo](examples/n8n) para ligar a coleta a outros sistemas.
+- **Fila e resiliência**: Redis e RQ para o trabalho em segundo plano; retry com backoff e circuit breaker.
+- **Segurança**: chave de API, webhooks com HMAC-SHA256, sessão assinada no dashboard e mascaramento de dados pessoais nos logs.
+- **Histórico**: snapshots em JSON ou PostgreSQL, com identidade estável de cada avaliação entre coletas.
+- **Observabilidade**: health, readiness e métricas em `/v1/metrics`.
+
+## Dashboard
 
 <table>
   <tr>
     <td width="50%">
-      <a href="docs/assets/dashboard-overview.png">
-        <img src="docs/assets/dashboard-overview.png" alt="Overview do dashboard" width="100%">
+      <a href="docs/assets/dashboard-responses.png">
+        <img src="docs/assets/dashboard-responses.png" alt="Fila de respostas do dashboard, com avaliações pendentes e campo para a sugestão" width="100%">
       </a>
     </td>
     <td width="50%">
-      <a href="docs/assets/dashboard-notifications.png">
-        <img src="docs/assets/dashboard-notifications.png" alt="Agendamentos Telegram do dashboard" width="100%">
+      <a href="docs/assets/dashboard-profiles.png">
+        <img src="docs/assets/dashboard-profiles.png" alt="Página de perfis monitorados, com resumo e linha do tempo" width="100%">
       </a>
     </td>
   </tr>
   <tr>
-    <td><strong>Workspace operacional</strong><br>Perfis, pendências, saúde da stack, relatórios e histórico de snapshots.</td>
-    <td><strong>Scheduler Telegram</strong><br>Recorrência, scraping novo, geração, anexos, health e histórico persistido.</td>
+    <td><strong>Fila de respostas</strong><br>Avaliações pendentes, sugestão por template e rascunho salvo para revisão.</td>
+    <td><strong>Perfis monitorados</strong><br>Nota média, pendências e evolução de cada perfil.</td>
   </tr>
 </table>
 
-## Como a stack funciona
+As capturas usam dados fictícios. Há mais telas em [Dashboard](docs/dashboard-workspace.md).
 
-![Workflow principal do projeto](docs/assets/schena01.png)
+## Uso
 
-## Início rápido
-
-### Docker
+Pela API:
 
 ```bash
-cp .env.example .env
-cp config/config.example.json config/config.json
-
-docker compose up -d --build
-docker compose ps
+curl -X POST http://localhost:8000/v1/scrape:run \
+  -H "X-API-Key: $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "doctor_url": "https://www.doctoralia.com.br/medico/exemplo",
+    "include_analysis": true,
+    "include_generation": true
+  }'
 ```
 
-URLs locais esperadas:
+A resposta traz o médico, as avaliações, a análise, as respostas sugeridas e `collection.status` (`complete`, `partial` ou `unknown`). Para coletas longas, crie um job em `POST /v1/jobs` e receba o resultado em um webhook. A [referência da API](docs/api.md) lista todos os endpoints.
 
-- API: `http://localhost:8000/docs`
-- Dashboard: `http://localhost:5000` (redireciona para `/login` quando a auth estiver ativa)
-- Telegram scheduling: `http://localhost:5000/notifications/telegram/schedule`
-- n8n (opcional): `docker compose --profile n8n up -d`, depois `http://localhost:5678` com Basic Auth configurada no `.env`
-- Selenium status: `http://localhost:4444/status`
-
-Primeiro acesso ao dashboard:
-
-- usuário padrão: o campo `user_profile.username` em `config/config.json` (por padrão, `admin`)
-- senha inicial: a `API_KEY` enquanto o bootstrap estiver ativo e ainda não existir `dashboard_password_hash`
-- troca de senha: faça depois do login em `http://localhost:5000/me`
-
-### Desenvolvimento local
+Pela linha de comando, em um ambiente local:
 
 ```bash
 make venv
-cp .env.example .env
-cp config/config.example.json config/config.json
-
-make api
-make dashboard
+make run-url URL="https://www.doctoralia.com.br/medico/exemplo"       # só a coleta
+make run-full URL="https://www.doctoralia.com.br/medico/exemplo"      # coleta, análise e respostas
 ```
 
-Comandos úteis:
+## Arquitetura
+
+![Arquitetura: dashboard, clientes da API, n8n e agendador chamam a API FastAPI, que enfileira jobs no Redis; o worker usa o Selenium e produz snapshots, rascunhos, mensagens no Telegram e webhooks](docs/assets/architecture.svg)
+
+| Serviço | Papel |
+| --- | --- |
+| `api` | FastAPI: endpoints síncronos e assíncronos, configurações, saúde, métricas e o agendador do Telegram. |
+| `worker` | Coleta, análise, geração de respostas e snapshots em segundo plano. |
+| `dashboard` | Interface web para a operação diária. |
+| `redis` | Fila RQ, métricas, agendamentos, locks e histórico. |
+| `selenium` | Navegador remoto para a coleta. |
+| `db` | PostgreSQL: usuários, workspaces e, opcionalmente, os snapshots (`STORAGE_BACKEND=postgres`). |
+| `n8n` | Opcional (`docker compose --profile n8n up -d`): orquestração externa. |
+
+Detalhes em [Visão geral](docs/overview.md), [Deploy](docs/deployment.md) e [Operações](docs/operations.md).
+
+## Documentação
+
+| Página | Conteúdo |
+| --- | --- |
+| [Início rápido](docs/quickstart.md) | Subir a stack, primeiro login, primeira coleta. |
+| [Visão geral](docs/overview.md) | Arquitetura e responsabilidades. |
+| [Dashboard](docs/dashboard-workspace.md) | Operação diária na interface web. |
+| [Notificações Telegram](docs/telegram-notifications.md) | Agendamentos, anexos e histórico. |
+| [API REST](docs/api.md) | Endpoints, autenticação, erros e callbacks. |
+| [n8n](docs/n8n.md) | Workflows e webhook dedicado. |
+| [Templates](docs/templates.md) | Modelos de resposta e de mensagem. |
+| [Armazenamento PostgreSQL](docs/storage-postgres.md) | Ativação, cutover e rollback. |
+| [Deploy](docs/deployment.md) e [Operações](docs/operations.md) | Produção, monitoramento e solução de problemas. |
+| [Desenvolvimento](docs/development.md) | Ambiente local, testes e padrões. |
+| [Automação](docs/automation.md) | Dependências, releases, health check e deploy do site. |
+| [Marca e media kit](docs/brand.md) | Logo, cores, tipografia e artes. |
+
+A mesma documentação está no [site](https://doctoralia-scrapper.bebitterbebetter.com.br), com busca.
+
+## Coletas e armazenamento
+
+- Consulte `collection.status` antes de tratar um resultado como completo. O histórico do dashboard marca os snapshots parciais e mantém a última coleta completa como referência, quando disponível.
+- As avaliações usam o ID da Doctoralia quando ele existe. Sem ele, autor, comentário e data geram um ID determinístico; dados insuficientes ou repetidos geram um ID temporário com `identity_status: ambiguous`, e os rascunhos não são transferidos automaticamente.
+- Por padrão, snapshots e rascunhos ficam em arquivos JSON em `data/`, gravados com arquivo temporário e bloqueio compartilhado. O backend PostgreSQL é opcional; veja [Armazenamento PostgreSQL](docs/storage-postgres.md) e a [preparação de snapshots](docs/operations.md#preparar-snapshots-para-migração).
+- Faça backup de `data/`, do Redis e da configuração.
+
+## Qualidade e manutenção
+
+Toda mudança passa por Black, isort, Flake8, MyPy, a suíte de testes em Python 3.11 a 3.15 (com Redis e PostgreSQL), Bandit, pip-audit, TruffleHog, CodeQL, Trivy e um teste de integração que sobe a stack com Docker Compose.
+
+As atualizações de dependências, as releases e o deploy do site são automáticos: o Dependabot abre os PRs na segunda-feira, uma fila mescla um por vez depois da verificação completa, e o release train publica a versão no PyPI e as imagens no GHCR. Um alerta é aberto no GitHub só quando algo precisa de decisão. Veja [Automação](docs/automation.md).
+
+## Limitações atuais
+
+- A API REST ainda não tem rate limiting global como middleware.
+- O agendador recorrente roda dentro do processo da API: ele depende de o serviço `api` estar no ar.
+- A troca de senha do dashboard valida apenas o tamanho mínimo no servidor.
+- O PostgreSQL ainda não é a fonte de dados padrão do dashboard.
+
+O [roadmap](ROADMAP.md) lista o que vem a seguir.
+
+## Contribuir
+
+Leia [CONTRIBUTING.md](CONTRIBUTING.md) e o [código de conduta](CODE_OF_CONDUCT.md). Para relatar uma vulnerabilidade, siga [SECURITY.md](SECURITY.md).
 
 ```bash
-make run-url URL="https://www.doctoralia.com.br/medico/exemplo"
-make run-full URL="https://www.doctoralia.com.br/medico/exemplo"
+make install-dev
 make test
 make lint
 ```
 
-## Endpoints que importam
+## Uso responsável
 
-| Método                | Endpoint                                                 | Uso                                    |
-| --------------------- | -------------------------------------------------------- | -------------------------------------- |
-| `POST`                | `/v1/scrape:run`                                         | Scraping síncrono                      |
-| `POST`                | `/v1/jobs`                                               | Cria job assíncrono                    |
-| `GET`                 | `/v1/jobs/{job_id}`                                      | Consulta job                           |
-| `GET`                 | `/v1/ready`                                              | Readiness com Redis, fila, PostgreSQL, Selenium e NLTK |
-| `GET`                 | `/v1/metrics`                                            | Métricas da API persistidas em Redis   |
-| `GET`                 | `/v1/auth/status`                                        | Estado da autenticação do dashboard    |
-| `POST`                | `/v1/auth/login`                                         | Validação de credenciais do dashboard  |
-| `POST`                | `/v1/auth/change-password`                               | Rotação da senha dedicada do dashboard |
-| `GET/POST/PUT/DELETE` | `/v1/notifications/telegram/schedules`                   | CRUD do scheduler Telegram             |
-| `POST`                | `/v1/notifications/telegram/schedules/{schedule_id}/run` | Disparo manual                         |
-| `GET`                 | `/v1/notifications/telegram/history`                     | Histórico persistido                   |
-| `POST`                | `/v1/notifications/telegram/test`                        | Validação real do bot                  |
-| `POST`                | `/v1/hooks/n8n/scrape`                                   | Webhook dedicado do n8n                |
+Colete apenas perfis que você administra ou tem autorização para acompanhar. Respeite os termos de uso do Doctoralia e a LGPD: as avaliações contêm dados pessoais de terceiros.
 
-## Estado atual do projeto
-
-| Tema              | Situação                                                                |
-| ----------------- | ----------------------------------------------------------------------- |
-| Stack Docker      | `api`, `worker`, `dashboard`, `db`/`db-init`, `redis`, `selenium`; `n8n` opcional |
-| Workspace web     | Operacional, autenticado e com scheduler Telegram integrado             |
-| Persistência      | Snapshots JSON em `data/` (padrão) ou PostgreSQL opt-in (`STORAGE_BACKEND=postgres`); schedules em Redis |
-| Métricas da API   | Redis-backed, multi-processo                                            |
-| n8n local         | preso em `127.0.0.1:5678`, com auth e encryption key obrigatórias       |
-| Testes            | suíte cobrindo áreas críticas de API, dashboard, jobs, Redis e Telegram |
-| Auth do dashboard | login web, sessão assinada, bootstrap via `API_KEY` e rotação em `/me`  |
-
-### Resultado das coletas e armazenamento
-
-O resultado informa `collection.status` como `complete`, `partial` ou `unknown`, com o total anunciado, o total extraído, a duração e o motivo de parada. A API retorna o status `partial` para coletas incompletas ou cuja completude não pôde ser verificada. Consulte esses campos antes de tratar o resultado como completo; o histórico do dashboard identifica snapshots parciais e mantém a última coleta completa como referência quando disponível.
-
-Os snapshots e rascunhos ainda são armazenados em arquivos JSON em `data/`; o PostgreSQL mantém o schema inicial de usuários e workspaces. As gravações atuais usam arquivos temporários e bloqueio compartilhado para reduzir colisões entre processos atualizados. Rascunhos são reaproveitados apenas quando a correspondência entre avaliações é inequívoca. Faça backup de `data/`, Redis e configurações conforme [Operations](docs/operations.md).
-
-O `db-init` também aplica migrações versionadas ao PostgreSQL para preparar perfis, avaliações, execuções, observações e rascunhos. Essas tabelas ainda não são a fonte de dados do dashboard: a importação dos JSONs e a integração da API permanecem pendentes.
-
-O comando de [preparação de snapshots](docs/operations.md#preparar-snapshots-para-migração) permite inspecionar e preservar cópias verificadas no banco antes da reconciliação; ele não altera os JSONs existentes nem ativa a leitura pelo dashboard.
-
-As avaliações usam o ID fornecido pela Doctoralia quando disponível. Sem esse ID, autor, comentário e data geram uma identificação determinística; se os dados forem insuficientes ou houver colisão, o ID é temporário e a avaliação fica com `identity_status: ambiguous`. Nesses casos, rascunhos não são transferidos automaticamente. IDs posicionais antigos ainda exigem reconciliação e migração.
-
-## Redis em `localhost:6379`
-
-Se você abrir `http://localhost:6379` no navegador e receber `ERR_EMPTY_RESPONSE`, isso é esperado.
-
-- Redis está rodando.
-- O browser fala HTTP.
-- Redis não fala HTTP.
-
-Validação correta:
-
-```bash
-docker compose exec -T redis redis-cli ping
-```
-
-Saída esperada:
-
-```text
-PONG
-```
-
-## Wiki do repositório
-
-O `README` agora é só a entrada. A documentação foi reorganizada em formato de wiki dentro de `docs/`.
-
-| Página                                                           | Para que serve                                     |
-| ---------------------------------------------------------------- | -------------------------------------------------- |
-| [docs/Home.md](docs/Home.md)                                     | Hub principal da wiki                              |
-| [docs/about.md](docs/about.md)                                   | Texto de vitrine, metadata e assets do repositório |
-| [docs/quickstart.md](docs/quickstart.md)                         | Setup rápido                                       |
-| [docs/overview.md](docs/overview.md)                             | Arquitetura e responsabilidades                    |
-| [docs/dashboard-workspace.md](docs/dashboard-workspace.md)       | Operação diária no dashboard                       |
-| [docs/telegram-notifications.md](docs/telegram-notifications.md) | Scheduler Telegram completo                        |
-| [docs/api.md](docs/api.md)                                       | Referência da API                                  |
-| [docs/storage-postgres.md](docs/storage-postgres.md) | Backend PostgreSQL: cutover e rollback |
-| [docs/n8n.md](docs/n8n.md)                                       | Workflows e integração externa                     |
-| [docs/operations.md](docs/operations.md)                         | Runbook e troubleshooting                          |
-| [docs/development.md](docs/development.md)                       | Padrões de desenvolvimento                         |
-| [docs/deployment.md](docs/deployment.md)                         | Guia de deploy                                     |
-| [docs/templates.md](docs/templates.md)                           | Templates e mensagens                              |
-
-## Assets visuais adicionados
-
-- [docs/assets/logo.svg](docs/assets/logo.svg)
-- [docs/assets/banner.svg](docs/assets/banner.svg)
-- [docs/assets/social-card.svg](docs/assets/social-card.svg)
-- [docs/assets/workflow-platform.svg](docs/assets/workflow-platform.svg)
-- [docs/assets/workflow-telegram.svg](docs/assets/workflow-telegram.svg)
-
-## Convenções técnicas
-
-- Imports internos padronizados em formato absoluto: `from src...`
-- Dependências gerenciadas por `poetry`
-- Formatação com `black` e `isort`
-- Testes com `pytest`
-
-## Limitações atuais
-
-- Rate limiting global da API REST ainda não existe como middleware completo.
-- O scheduler recorrente depende da API estar de pé.
-- A troca de senha do dashboard hoje valida apenas o mínimo de caracteres no backend; complexidade adicional ainda é recomendação de UX, não requisito de servidor.
-- Ainda há espaço para subir coverage em `src/scraper.py`, `src/response_generator.py`, `src/telegram_notifier.py` e `src/dashboard/`.
+Projeto independente de código aberto. Não é afiliado, patrocinado nem endossado pela Doctoralia ou pelo grupo Docplanner. "Doctoralia" é marca de seus titulares.
 
 ## Licença
 
