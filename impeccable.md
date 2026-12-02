@@ -177,20 +177,26 @@ Toggled via JS, persistido em `localStorage`:
 
 ### Conceito
 
-ECG heartbeat wave (medicina/saúde) + data point circular com glow (análise/dados).
-Paleta: `#146C94` (azul teal) + `#168C61` (verde esmeralda).
+Balão de avaliação atravessado por uma linha de pulso, com uma estrela: a
+avaliação e a resposta, o monitoramento contínuo e a nota. A fonte da marca
+(arquivos, cores, tipografia, regras de uso) é [docs/brand.md](docs/brand.md).
+Paleta: Ink `#0B1F2A`, Lagoon `#146C94`, Aqua `#7FD1EC`, Amber `#F4B740`,
+Paper `#F7F5EF`.
 
 ### Variantes disponíveis
 
-| Arquivo | Uso | Fundo |
-|---------|-----|-------|
-| `static/icon.svg` | Ícone 512×512 padrão | Gradiente azul |
-| `static/icon-dark.svg` | Ícone em dark mode | Gradiente navy |
-| `static/icon-black.svg` | Ícone monocromático | Preto |
-| `static/icon-white.svg` | Ícone monocromático | Branco |
-| `static/logo.svg` | Logo horizontal 720×160 | Light |
-| `static/logo-dark.svg` | Logo horizontal dark | Dark |
-| `static/favicon.svg` | Favicon SVG 32×32 | Gradiente azul |
+Cópias dos arquivos de `docs/assets/brand/`, servidas pelo dashboard:
+
+| Arquivo | Uso | Origem |
+|---------|-----|--------|
+| `static/icon.svg` | Ícone 512×512 padrão | `mark.svg` |
+| `static/icon-dark.svg` | Ícone em dark mode | `mark.svg` |
+| `static/icon-black.svg` | Ícone monocromático preto | `mark-mono-black.svg` |
+| `static/icon-white.svg` | Ícone monocromático branco | `mark-mono-white.svg` |
+| `static/logo.svg` | Logo horizontal 748×128, fundo claro | `logo.svg` |
+| `static/logo-dark.svg` | Logo horizontal, fundo escuro | `logo-dark.svg` |
+| `static/favicon.svg`, `static/favicon.ico` | Favicon | `favicon.svg`, `favicon.ico` |
+| `static/apple-touch-icon.svg` | Ícone iOS | `mark-maskable.svg` |
 
 ### Alternância light/dark em HTML
 

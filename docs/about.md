@@ -1,66 +1,61 @@
-![Doctoralia Scrapper logo](assets/logo.svg)
+[Wiki Home](Home.md) · [Marca e media kit](brand.md) · [Visão Geral](overview.md)
 
-# About & Repo Metadata
+![Doctoralia Scrapper](assets/brand/logo.svg)
 
-> Esta página organiza a vitrine do repositório: descrição curta, texto de apoio, assets visuais e tópicos recomendados para GitHub.
+# Sobre o repositório
 
-## Posicionamento sugerido
+> Os textos e a imagem que apresentam o projeto no GitHub e no site. Use esta página como fonte ao atualizar o campo *About*, os tópicos ou a imagem de preview.
 
-Doctoralia Scrapper é um workspace operacional para reviews médicos: coleta via Selenium, processa via FastAPI + Redis/RQ, organiza snapshots, sugere respostas e agenda relatórios Telegram com histórico persistido.
+## Em uma frase
 
-## Sugestão de descrição curta para o GitHub About
+Coleta avaliações do Doctoralia, analisa o sentimento, prepara as respostas e envia relatórios no Telegram. API, dashboard, fila e Selenium em uma stack Docker.
 
-Plataforma Docker-first para scraping de reviews Doctoralia, geração de respostas e notificações Telegram com FastAPI, Redis/RQ, Selenium, dashboard e n8n.
-
-## Sugestão de tagline ampliada
-
-Capture reviews, transforme em backlog acionável, gere respostas e rode uma rotina operacional completa com API, dashboard, Redis e Telegram.
-
-## Tópicos recomendados
+## Descrição curta (campo About)
 
 ```text
+Da avaliação à resposta, no automático: coleta avaliações do Doctoralia, analisa sentimento, prepara respostas e envia relatórios no Telegram. FastAPI, Redis/RQ, Selenium, dashboard e n8n.
+```
+
+Site: <https://doctoralia-scrapper.bebitterbebetter.com.br>
+
+## Tópicos
+
+```text
+doctoralia
+reviews
+review-management
+web-scraping
+selenium
 fastapi
 flask
 redis
 rq
-selenium
 telegram-bot
 n8n
 docker
-scraping
-review-automation
-doctoralia
-observability
+sentiment-analysis
+healthcare
+python
 ```
 
-## Asset recomendado para social preview
+## Imagem de preview social
 
-Use [social-card.svg](assets/social-card.svg) como base para o preview social do repositório no GitHub.
+O GitHub usa [assets/brand/social-preview.png](assets/brand/social-preview.png) (1280×640). O site usa [assets/brand/og-image.png](assets/brand/og-image.png) (1200×630).
 
-![Social preview sugerido](assets/social-card.svg)
+![Preview social do repositório](assets/brand/social-preview.png)
 
-## Vocabulário visual adotado
+O GitHub não lê essa imagem do repositório: ela é enviada em *Settings → General → Social preview*. A descrição, o site e os tópicos podem ser aplicados pela linha de comando:
 
-- Base clara e editorial, não dark genérico.
-- Paleta quente com teal, azul petróleo, coral e dourado para manter sinal visual de produto operacional.
-- Marca própria com bolha de conversa + pulso, para unir review, resposta e monitoramento sem depender da identidade oficial da plataforma de terceiros.
+```bash
+gh repo edit bernardopg/doctoralia-scrapper \
+  --homepage "https://doctoralia-scrapper.bebitterbebetter.com.br" \
+  --description "Da avaliação à resposta, no automático: coleta avaliações do Doctoralia, analisa sentimento, prepara respostas e envia relatórios no Telegram. FastAPI, Redis/RQ, Selenium, dashboard e n8n."
+```
 
-## Arquivos de marca adicionados
+## Marca
 
-| Asset | Uso recomendado |
-|---|---|
-| [assets/logo.svg](assets/logo.svg) | README, wiki, apresentações e docs internas |
-| [assets/banner.svg](assets/banner.svg) | Hero do README e landing visual do projeto |
-| [assets/social-card.svg](assets/social-card.svg) | Social preview do GitHub |
-| [assets/workflow-platform.svg](assets/workflow-platform.svg) | Visão sistêmica da arquitetura |
-| [assets/workflow-telegram.svg](assets/workflow-telegram.svg) | Fluxo do scheduler Telegram |
+Logo, cores, tipografia, ícones e o media kit estão em [Marca e media kit](brand.md).
 
-## Observação importante
+## Aviso
 
-O campo **About** do GitHub, assim como a imagem de social preview, não é armazenado automaticamente no repositório. Esta página deixa tudo pronto, mas a aplicação final desses dois itens ainda precisa ser feita manualmente na interface do GitHub.
-
-## Próximas leituras
-
-- [Wiki Home](Home.md)
-- [Visão Geral](overview.md)
-- [Telegram Notifications](telegram-notifications.md)
+Projeto independente de código aberto. Não é afiliado, patrocinado nem endossado pela Doctoralia ou pelo grupo Docplanner. "Doctoralia" é marca de seus titulares e aparece aqui apenas para descrever a compatibilidade do software.

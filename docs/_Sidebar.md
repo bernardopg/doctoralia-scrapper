@@ -1,7 +1,8 @@
 ### Doctoralia Scrapper
 
 - [Wiki Home](Home.md)
-- [About & Repo Metadata](about.md)
+- [Sobre o repositório](about.md)
+- [Marca e media kit](brand.md)
 - [Quickstart](quickstart.md)
 - [Visão Geral](overview.md)
 - [API REST](api.md)

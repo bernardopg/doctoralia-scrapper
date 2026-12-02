@@ -1,0 +1,48 @@
+[
+  {
+    "section": "Comece aqui",
+    "items": [
+      { "title": "Índice da documentação", "url": "docs/Home.html" },
+      { "title": "Início rápido", "url": "docs/quickstart.html" },
+      { "title": "Visão geral", "url": "docs/overview.html" },
+      { "title": "README do projeto", "url": "project/README.html" }
+    ]
+  },
+  {
+    "section": "Usar",
+    "items": [
+      { "title": "Dashboard", "url": "docs/dashboard-workspace.html" },
+      { "title": "Notificações Telegram", "url": "docs/telegram-notifications.html" },
+      { "title": "API REST", "url": "docs/api.html" },
+      { "title": "n8n", "url": "docs/n8n.html" },
+      { "title": "Templates de resposta", "url": "docs/templates.html" }
+    ]
+  },
+  {
+    "section": "Operar",
+    "items": [
+      { "title": "Deploy", "url": "docs/deployment.html" },
+      { "title": "Operações", "url": "docs/operations.html" },
+      { "title": "Armazenamento PostgreSQL", "url": "docs/storage-postgres.html" },
+      { "title": "Migração de snapshots", "url": "docs/snapshot-migration.html" },
+      { "title": "Contrato de coleta", "url": "docs/collection-contract.html" },
+      { "title": "Inventário de integrações", "url": "docs/integration-inventory.html" }
+    ]
+  },
+  {
+    "section": "Projeto",
+    "items": [
+      { "title": "Desenvolvimento", "url": "docs/development.html" },
+      { "title": "Automação do repositório", "url": "docs/automation.html" },
+      { "title": "Prontidão de release", "url": "docs/release-readiness.html" },
+      { "title": "Auditoria do dashboard", "url": "docs/dashboard-security-audit.html" },
+      { "title": "Marca e media kit", "url": "docs/brand.html" },
+      { "title": "Sobre o repositório", "url": "docs/about.html" },
+      { "title": "Novidades", "url": "project/CHANGELOG.html" },
+      { "title": "Roadmap", "url": "project/ROADMAP.html" },
+      { "title": "Contribuir", "url": "project/CONTRIBUTING.html" },
+      { "title": "Segurança", "url": "project/SECURITY.html" },
+      { "title": "Código de conduta", "url": "project/CODE_OF_CONDUCT.html" }
+    ]
+  }
+]

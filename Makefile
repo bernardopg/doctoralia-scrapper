@@ -1,7 +1,7 @@
 # Makefile para Doctoralia Scrapper
 # ===================================
 
-.PHONY: help install setup test docker-test docker-smoke-prod docker-smoke-prod-telegram lint run daemon monitor clean venv format security deps-sync deps-check analyze run-full-url
+.PHONY: help install setup test docker-test docker-smoke-prod docker-smoke-prod-telegram lint run daemon monitor clean venv format security deps-sync deps-check analyze run-full-url site
 
 # Variáveis
 # Detecta se .venv existe e usa o Python do venv, caso contrário usa python3 do sistema
@@ -206,6 +206,11 @@ api-docs: ## Abre documentação da API no navegador
 	@which xdg-open > /dev/null && xdg-open http://localhost:8000/docs || \
 	 which open > /dev/null && open http://localhost:8000/docs || \
 	 echo "$(YELLOW)Abra http://localhost:8000/docs no seu navegador$(NC)"
+
+site: ## Gera o site (landing + documentação) em _site/
+	@echo "$(BLUE)Gerando o site...$(NC)"
+	$(PYTHON) scripts/site/build.py
+	@echo "$(GREEN)Site gerado em _site/. Para ver: python -m http.server -d _site 8080$(NC)"
 
 # Sincronização de dependências
 deps-sync: ## Gera requirements.txt (não versionado) a partir do poetry.lock

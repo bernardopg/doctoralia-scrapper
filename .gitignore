@@ -178,3 +178,4 @@ AGENTS.md
 
 # Gerado sob demanda por `make deps-sync`; o poetry.lock é a única fonte.
 /requirements.txt
+/_site/

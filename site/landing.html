@@ -1,0 +1,296 @@
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <p class="eyebrow">Código aberto · MIT · v{{version}}</p>
+      <h1>Da avaliação à resposta, <em>no automático.</em></h1>
+      <p class="lead">O Doctoralia Scrapper coleta as avaliações de um perfil no Doctoralia, analisa o sentimento, prepara as respostas e envia os relatórios no Telegram. Tudo em uma stack Docker com API, dashboard e fila.</p>
+      <div class="actions">
+        <a class="button primary" href="docs/quickstart.html">Começar em 5 minutos</a>
+        <a class="button ghost" href="{{repository}}">Ver no GitHub</a>
+      </div>
+      <div class="install">
+        <code>docker compose up -d --build</code>
+        <button class="copy" type="button" data-copy="docker compose up -d --build">Copiar</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">Como funciona</p>
+      <h2>Quatro etapas, nenhuma manual.</h2>
+      <p>Você informa o perfil. A stack cuida da coleta, da leitura de cada avaliação e do rascunho de resposta, e avisa quando há algo para revisar.</p>
+    </div>
+    <ol class="steps reveal">
+      <li>
+        <svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#collect"/></svg>
+        <h3>Coleta</h3>
+        <p>Um navegador remoto lê o perfil público, com retry, circuit breaker e registro de coleta completa ou parcial.</p>
+      </li>
+      <li>
+        <svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#pulse"/></svg>
+        <h3>Análise</h3>
+        <p>Cada avaliação recebe sentimento e nota de qualidade. As que estão sem resposta entram na fila.</p>
+      </li>
+      <li>
+        <svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#reply"/></svg>
+        <h3>Resposta</h3>
+        <p>Templates geram um rascunho por avaliação. Você revisa, ajusta e publica. Nada é publicado sozinho.</p>
+      </li>
+      <li>
+        <svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#send"/></svg>
+        <h3>Relatório</h3>
+        <p>Agendamentos enviam o resumo no Telegram, com anexos em CSV, TXT ou JSON e o estado da stack.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">Recursos</p>
+      <h2>Uma rotina inteira, não um script solto.</h2>
+      <p>Coleta, histórico, respostas, observabilidade e integrações na mesma stack, prontos para rodar na sua máquina ou no seu servidor.</p>
+    </div>
+    <div class="grid">
+      <article class="card reveal">
+        <span class="badge"><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#api"/></svg></span>
+        <h3>API REST</h3>
+        <p>Execução síncrona em <code>/v1/scrape:run</code> ou jobs assíncronos com idempotência e callback assinado.</p>
+      </article>
+      <article class="card reveal">
+        <span class="badge"><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#dashboard"/></svg></span>
+        <h3>Dashboard</h3>
+        <p>Perfis monitorados, fila de respostas, histórico de snapshots e relatórios, com login e tema claro ou escuro.</p>
+      </article>
+      <article class="card reveal">
+        <span class="badge"><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#clock"/></svg></span>
+        <h3>Agendamentos no Telegram</h3>
+        <p>Recorrência por perfil, coleta nova antes do envio, anexos e histórico de cada execução.</p>
+      </article>
+      <article class="card reveal">
+        <span class="badge"><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#workflow"/></svg></span>
+        <h3>n8n</h3>
+        <p>Webhook dedicado e workflows de exemplo para ligar a coleta a planilhas, CRMs e alertas.</p>
+      </article>
+      <article class="card reveal">
+        <span class="badge"><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#queue"/></svg></span>
+        <h3>Fila e resiliência</h3>
+        <p>Redis e RQ para o trabalho em segundo plano. Retry com backoff e circuit breaker para falhas do site.</p>
+      </article>
+      <article class="card reveal">
+        <span class="badge"><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#shield"/></svg></span>
+        <h3>Segurança</h3>
+        <p>Chave de API, webhooks com HMAC-SHA256, sessão assinada no dashboard e mascaramento de dados pessoais nos logs.</p>
+      </article>
+      <article class="card reveal">
+        <span class="badge"><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#database"/></svg></span>
+        <h3>Histórico confiável</h3>
+        <p>Snapshots em JSON ou PostgreSQL, com identidade estável de cada avaliação entre uma coleta e outra.</p>
+      </article>
+      <article class="card reveal">
+        <span class="badge"><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#chart"/></svg></span>
+        <h3>Observabilidade</h3>
+        <p>Health, readiness e métricas em <code>/v1/metrics</code>, mais um health check que avisa quando algo degrada.</p>
+      </article>
+      <article class="card reveal">
+        <span class="badge"><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#container"/></svg></span>
+        <h3>Docker primeiro</h3>
+        <p>API, worker, dashboard, Redis, Selenium e PostgreSQL sobem com um comando. Imagens publicadas no GHCR.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap split">
+    <div class="reveal">
+      <p class="eyebrow">Demonstração</p>
+      <h2>Uma chamada devolve o ciclo completo.</h2>
+      <p>O mesmo resultado serve o dashboard, o n8n e a sua integração: médico, avaliações, análise e respostas sugeridas, com o estado da coleta.</p>
+      <ul class="checks">
+        <li><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#reply"/></svg><span><strong>Sem surpresa:</strong> <code>collection.status</code> diz se a coleta foi completa ou parcial.</span></li>
+        <li><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#queue"/></svg><span><strong>Assíncrono quando precisa:</strong> crie um job e receba o resultado em um webhook.</span></li>
+        <li><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#shield"/></svg><span><strong>Rastreável:</strong> cada resposta traz <code>X-Request-Id</code> e o tempo de processamento.</span></li>
+      </ul>
+      <a class="button" href="docs/api.html">Ler a referência da API</a>
+    </div>
+    <div class="window reveal" data-tabs>
+      <div class="window-bar">
+        <i></i><i></i><i></i>
+        <div class="tabs" role="tablist" aria-label="Exemplo da API">
+          <button type="button" role="tab" id="tab-request" aria-controls="panel-request" aria-selected="true">requisição</button>
+          <button type="button" role="tab" id="tab-response" aria-controls="panel-response" aria-selected="false" tabindex="-1">resposta</button>
+          <button type="button" role="tab" id="tab-job" aria-controls="panel-job" aria-selected="false" tabindex="-1">job</button>
+        </div>
+      </div>
+      <pre id="panel-request" role="tabpanel" aria-labelledby="tab-request" tabindex="0"><code><span class="tok-k">curl</span> -X POST http://localhost:8000/v1/scrape:run \
+  -H <span class="tok-s">"X-API-Key: $API_KEY"</span> \
+  -H <span class="tok-s">"Content-Type: application/json"</span> \
+  -d <span class="tok-s">'{
+    "doctor_url": "https://www.doctoralia.com.br/medico/exemplo",
+    "include_analysis": true,
+    "include_generation": true,
+    "response_template_id": "professional"
+  }'</span></code></pre>
+      <pre id="panel-response" role="tabpanel" aria-labelledby="tab-response" tabindex="0" hidden><code>{
+  <span class="tok-k">"doctor"</span>: { <span class="tok-k">"name"</span>: <span class="tok-s">"Dra. Helena Duarte"</span>, <span class="tok-k">"rating"</span>: <span class="tok-n">4.8</span> },
+  <span class="tok-k">"reviews"</span>: [
+    {
+      <span class="tok-k">"id"</span>: <span class="tok-s">"doctoralia:4f2a91c"</span>,
+      <span class="tok-k">"rating"</span>: <span class="tok-n">5</span>,
+      <span class="tok-k">"text"</span>: <span class="tok-s">"Atendimento atencioso e explicações claras."</span>
+    }
+  ],
+  <span class="tok-k">"analysis"</span>: {
+    <span class="tok-k">"sentiments"</span>: { <span class="tok-k">"compound"</span>: <span class="tok-n">0.82</span>, <span class="tok-k">"positive"</span>: <span class="tok-n">0.75</span> },
+    <span class="tok-k">"quality_score"</span>: <span class="tok-n">82.0</span>
+  },
+  <span class="tok-k">"generation"</span>: {
+    <span class="tok-k">"template_id"</span>: <span class="tok-s">"professional"</span>,
+    <span class="tok-k">"responses"</span>: [
+      { <span class="tok-k">"review_id"</span>: <span class="tok-s">"doctoralia:4f2a91c"</span>, <span class="tok-k">"text"</span>: <span class="tok-s">"Muito obrigada pelo relato..."</span> }
+    ]
+  },
+  <span class="tok-k">"collection"</span>: { <span class="tok-k">"status"</span>: <span class="tok-s">"complete"</span>, <span class="tok-k">"extracted_count"</span>: <span class="tok-n">148</span> },
+  <span class="tok-k">"status"</span>: <span class="tok-s">"completed"</span>
+}
+<span class="tok-c"># exemplo ilustrativo, com dados fictícios</span></code></pre>
+      <pre id="panel-job" role="tabpanel" aria-labelledby="tab-job" tabindex="0" hidden><code><span class="tok-c"># cria o job e devolve na hora</span>
+<span class="tok-k">curl</span> -X POST http://localhost:8000/v1/jobs \
+  -H <span class="tok-s">"X-API-Key: $API_KEY"</span> \
+  -H <span class="tok-s">"Content-Type: application/json"</span> \
+  -d <span class="tok-s">'{
+    "doctor_url": "https://www.doctoralia.com.br/medico/exemplo",
+    "mode": "async",
+    "callback_url": "https://seu-servidor.com/webhook",
+    "idempotency_key": "coleta-2026-12-01"
+  }'</span>
+
+{ <span class="tok-k">"job_id"</span>: <span class="tok-s">"550e8400-e29b-41d4-a716-446655440000"</span>, <span class="tok-k">"status"</span>: <span class="tok-s">"queued"</span> }</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">Dashboard</p>
+      <h2>O dia a dia em uma tela.</h2>
+      <p>Capturas da versão {{version}}, com dados fictícios.</p>
+    </div>
+    <div class="shots">
+      <figure class="shot reveal">
+        <a href="docs/assets/dashboard-responses.png"><img src="docs/assets/dashboard-responses.png" alt="Fila de respostas: avaliações sem resposta, com campo para a sugestão e botões para gerar, salvar e copiar" width="1440" height="1300" loading="lazy"></a>
+        <figcaption><strong>Fila de respostas</strong>Avaliações pendentes, sugestão por template e rascunho salvo para revisão.</figcaption>
+      </figure>
+      <figure class="shot reveal">
+        <a href="docs/assets/dashboard-profiles.png"><img src="docs/assets/dashboard-profiles.png" alt="Perfis monitorados: lista de perfis, resumo com nota média e pendências, e linha do tempo" width="1440" height="1100" loading="lazy"></a>
+        <figcaption><strong>Perfis monitorados</strong>Nota média, pendências e evolução de cada perfil ao longo das coletas.</figcaption>
+      </figure>
+      <figure class="shot reveal">
+        <a href="docs/assets/dashboard-reports.png"><img src="docs/assets/dashboard-reports.png" alt="Relatórios: filtros, totais de arquivos e pendências, gráfico de tendência e exportação em CSV e JSON" width="1440" height="1100" loading="lazy"></a>
+        <figcaption><strong>Relatórios</strong>Tendência de snapshots e pendências, com exportação em CSV e JSON.</figcaption>
+      </figure>
+      <figure class="shot reveal">
+        <a href="docs/assets/dashboard-telegram.png"><img src="docs/assets/dashboard-telegram.png" alt="Agendamentos Telegram: totais, atalhos, teste rápido e histórico das notificações" width="1440" height="1100" loading="lazy"></a>
+        <figcaption><strong>Agendamentos no Telegram</strong>Recorrência, teste rápido do bot e histórico de cada envio.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">Arquitetura</p>
+      <h2>Peças pequenas, responsabilidades claras.</h2>
+      <p>A API recebe, o Redis organiza, o worker executa. Cada serviço tem health check e pode ser reiniciado sem perder a fila.</p>
+    </div>
+    <div class="diagram reveal">
+      <img src="docs/assets/architecture.svg" alt="Diagrama: dashboard, clientes da API, n8n e agendador chamam a API FastAPI, que enfileira jobs no Redis. O worker usa o Selenium para ler o perfil e produz snapshots, rascunhos, mensagens no Telegram e webhooks." width="1240" height="690" loading="lazy">
+    </div>
+    <p class="note"><a href="docs/overview.html">Visão geral da arquitetura</a> · <a href="docs/deployment.html">Guia de deploy</a> · <a href="docs/operations.html">Runbook de operações</a></p>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="wrap split">
+    <div class="reveal">
+      <p class="eyebrow">Manutenção</p>
+      <h2>O repositório se mantém sozinho.</h2>
+      <p>Atualizações de dependências entram só depois de passar pela verificação completa. A release da semana sai sem intervenção, e um alerta é aberto apenas quando algo precisa de decisão.</p>
+      <ul class="checks">
+        <li><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#robot"/></svg><span><strong>Fila do Dependabot:</strong> um PR por vez, testado contra a <code>main</code> em que ele entra.</span></li>
+        <li><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#container"/></svg><span><strong>Release train:</strong> versão, changelog, PyPI, imagens no GHCR e GitHub Release.</span></li>
+        <li><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#pulse"/></svg><span><strong>Health check semanal:</strong> CI, stack Docker, pacotes publicados e este site.</span></li>
+        <li><svg class="icon" aria-hidden="true"><use href="assets/brand/icons.svg#bell"/></svg><span><strong>Silêncio por padrão:</strong> notificação só quando a automação pede ajuda.</span></li>
+      </ul>
+      <a class="button" href="docs/automation.html">Como a automação funciona</a>
+    </div>
+    <div class="window reveal">
+      <div class="window-bar"><i></i><i></i><i></i></div>
+      <pre><code><span class="tok-c"># toda mudança passa por isto antes da main</span>
+<span class="tok-n">✓</span> Black, isort, Flake8, MyPy
+<span class="tok-n">✓</span> Testes em Python 3.11 a 3.15, com Redis e PostgreSQL
+<span class="tok-n">✓</span> Bandit, pip-audit e TruffleHog
+<span class="tok-n">✓</span> Imagens api e worker construídas do poetry.lock
+<span class="tok-n">✓</span> Trivy: HIGH e CRITICAL bloqueiam
+<span class="tok-n">✓</span> Stack sobe no Docker Compose e a API responde
+<span class="tok-n">✓</span> CodeQL
+
+<span class="tok-k">segunda 06:00</span>  Dependabot abre os PRs da semana
+<span class="tok-k">em seguida</span>     fila mescla um por vez
+<span class="tok-k">2 h depois</span>     release train publica a versão</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">Início rápido</p>
+      <h2>No ar em três passos.</h2>
+      <p>Você precisa de Docker e do Docker Compose. O <a href="docs/quickstart.html">guia de início rápido</a> cobre o primeiro login e a primeira coleta.</p>
+    </div>
+    <ol class="quick reveal">
+      <li>
+        <h3>Prepare a configuração</h3>
+        <pre><code>cp .env.example .env
+cp config/config.example.json \
+   config/config.json</code></pre>
+        <p>Defina <code>API_KEY</code> e as senhas no <code>.env</code>.</p>
+      </li>
+      <li>
+        <h3>Suba a stack</h3>
+        <pre><code>docker compose up -d --build
+docker compose ps</code></pre>
+        <p>API em <code>:8000/docs</code>, dashboard em <code>:5000</code>.</p>
+      </li>
+      <li>
+        <h3>Faça a primeira coleta</h3>
+        <pre><code>make run-url \
+  URL="https://www.doctoralia.com.br/medico/exemplo"</code></pre>
+        <p>Ou use o botão <em>Iniciar Scraping</em> no dashboard.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="section" style="padding-top: 0">
+  <div class="wrap">
+    <div class="cta reveal">
+      <h2>Responda a todas as avaliações sem viver dentro do painel.</h2>
+      <p>Código aberto, licença MIT, feito para rodar no seu ambiente. Os dados ficam com você.</p>
+      <div class="actions">
+        <a class="button primary" href="docs/quickstart.html">Começar agora</a>
+        <a class="button ghost" href="docs/Home.html">Ler a documentação</a>
+        <a class="button ghost" href="{{media_kit}}" download>Baixar o media kit</a>
+      </div>
+    </div>
+    <p class="note">Use com responsabilidade: colete apenas perfis que você administra ou tem autorização para acompanhar, e respeite os termos de uso do Doctoralia e a LGPD. Projeto independente, sem vínculo com a Doctoralia ou o grupo Docplanner.</p>
+  </div>
+</section>

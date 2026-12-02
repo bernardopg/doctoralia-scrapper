@@ -1,0 +1,316 @@
+name: Site
+
+# Builds the site (the landing page in site/ plus docs/ and the root guides,
+# rendered by scripts/site/build.py) and publishes it to Hostinger:
+# https://doctoralia-scrapper.bebitterbebetter.com.br. The subdomain's document
+# root is public_html/doctoralia-scrapper inside the BeBitter site, whose own
+# deploy keeps that directory.
+#
+# Deploy: guard the remote path -> backup -> rsync --delete -> smoke test ->
+# automatic rollback to the backup when the smoke test fails. The guard
+# refuses any path that is not the subdomain root carrying the
+# `.doctoralia-scrapper-site-root` marker, so a wrong variable can never sync
+# over another site of the hosting account.
+#
+# Merges made with GITHUB_TOKEN (auto-merge, Dependabot queue, release train)
+# start no workflow: the release train dispatches this one after a release,
+# and maintenance.yml starts it for any main commit that has no run.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - site/**
+      - scripts/site/**
+      - docs/**
+      - README.md
+      - CHANGELOG.md
+      - CONTRIBUTING.md
+      - SECURITY.md
+      - ROADMAP.md
+      - CODE_OF_CONDUCT.md
+      - pyproject.toml
+      - .github/workflows/site.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - site/**
+      - scripts/site/**
+      - docs/**
+      - "*.md"
+      - .github/workflows/site.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DEFAULT_SITE_URL: https://doctoralia-scrapper.bebitterbebetter.com.br
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install Poetry
+        uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1.4.2
+        with:
+          virtualenvs-create: true
+          virtualenvs-in-project: true
+
+      # The generator needs only the dev group (markdown-it-py, pygments, pytest).
+      - name: Install the generator dependencies
+        run: poetry install --no-interaction --no-root --only dev
+
+      - name: Test the site generator
+        run: poetry run pytest tests/test_site_build.py -q --no-cov -p no:cacheprovider
+
+      # Fails on any internal link to a page or file the site does not contain.
+      - name: Build the site
+        env:
+          SITE_URL: ${{ vars.SITE_URL || env.DEFAULT_SITE_URL }}
+        run: poetry run python scripts/site/build.py --out _site
+
+      - name: Add the revision
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for file in index.html 404.html .htaccess assets/site.css assets/site.js search-index.json sitemap.xml; do
+            test -s "_site/$file" || { echo "::error::_site/$file is missing"; exit 1; }
+          done
+          printf '%s\n' "$SHA" > _site/revision.txt
+          echo "Site: $(find _site -type f | wc -l) files, $(du -sh _site | cut -f1)"
+
+      - name: Upload the site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: _site
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+  hostinger:
+    name: Deploy to Hostinger
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    # Never cancelled halfway: an interrupted rsync would leave a mixed site.
+    concurrency:
+      group: hostinger-site
+      cancel-in-progress: false
+    environment:
+      name: hostinger-site
+      url: ${{ vars.SITE_URL }}
+    env:
+      SITE_URL: ${{ vars.SITE_URL }}
+      REMOTE_PATH: ${{ vars.HOSTINGER_SITE_PATH }}
+      MARKER: .doctoralia-scrapper-site-root
+      BACKUP_DIR: backups/doctoralia-scrapper-site
+      BACKUPS_TO_KEEP: "5"
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Download the site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: _site
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+          HOST: ${{ vars.HOSTINGER_HOST }}
+          PORT: ${{ vars.HOSTINGER_PORT }}
+          USERNAME: ${{ vars.HOSTINGER_USER }}
+        run: |
+          set -euo pipefail
+          for name in SSH_PRIVATE_KEY KNOWN_HOSTS HOST PORT USERNAME SITE_URL REMOTE_PATH; do
+            test -n "${!name}" || { echo "::error::$name is not set in the hostinger-site environment"; exit 1; }
+          done
+          # Only this project's subdomain root, never a site root or another
+          # subdomain of the hosting account.
+          [[ "$REMOTE_PATH" =~ ^/home/[a-z0-9]+/domains/[a-z0-9.-]+/public_html/doctoralia-scrapper$ ]] \
+            || { echo "::error::Refusing HOSTINGER_SITE_PATH=$REMOTE_PATH"; exit 1; }
+          umask 077
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host hostinger
+            HostName $HOST
+            Port $PORT
+            User $USERNAME
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            BatchMode yes
+            StrictHostKeyChecking yes
+            ServerAliveInterval 30
+            ConnectTimeout 20
+            ConnectionAttempts 3
+          EOF
+          # The runner -> Hostinger route sometimes drops for a few minutes.
+          # Nothing changed on the server yet, so retrying is safe.
+          for attempt in 1 2 3 4 5; do
+            if ssh hostinger true; then exit 0; fi
+            echo "::warning::SSH unavailable (attempt $attempt/5); retrying in 30s"
+            sleep 30
+          done
+          echo "::error::Could not reach the Hostinger server over SSH"
+          exit 1
+
+      - name: Check the remote document root
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2029 # expanded on the runner on purpose
+          ssh hostinger "set -eu; test -d '$REMOTE_PATH'; test -f '$REMOTE_PATH/$MARKER'; \
+            test \"\$(realpath '$REMOTE_PATH')\" = '$REMOTE_PATH'"
+          echo "Remote root verified: $REMOTE_PATH"
+
+      - name: Backup the live site
+        id: backup
+        run: |
+          set -euo pipefail
+          archive="$BACKUP_DIR/site-$(date -u +%Y%m%dT%H%M%SZ).tgz"
+          # shellcheck disable=SC2029
+          ssh hostinger "set -e; mkdir -p ~/$BACKUP_DIR; tar -czf ~/$archive -C '$REMOTE_PATH' .; \
+            ls -1t ~/$BACKUP_DIR/site-*.tgz | tail -n +$((BACKUPS_TO_KEEP + 1)) | xargs -r rm --"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          echo "Backup: ~/$archive"
+
+      - name: Sync with rsync
+        id: rsync
+        run: |
+          set -euo pipefail
+          # --delay-updates: new files take their place only at the end.
+          # P filters: the marker and the ACME directory survive --delete.
+          for attempt in 1 2 3; do
+            if rsync -rltz --checksum --delete --delay-updates --chmod=D755,F644 --stats \
+                --filter="P $MARKER" --filter='P .well-known/' \
+                _site/ "hostinger:$REMOTE_PATH/"; then
+              exit 0
+            fi
+            echo "::warning::rsync failed (attempt $attempt/3); retrying in 20s"
+            sleep 20
+          done
+          exit 1
+
+      - name: Smoke test
+        id: smoke
+        run: |
+          set -euo pipefail
+          check() { # <path> <expected status> [text]
+            local body code
+            body=$(mktemp)
+            code=$(curl -s -o "$body" -w '%{http_code}' --retry 3 --retry-all-errors "$SITE_URL$1?v=$SHA")
+            [ "$code" = "$2" ] || { echo "::error::$1 answered $code, expected $2"; return 1; }
+            if [ -n "${3:-}" ] && ! grep -qF -- "$3" "$body"; then
+              echo "::error::$1 does not contain '$3'"; return 1
+            fi
+            echo "ok  $1 ($code)"
+          }
+          check /revision.txt 200 "$SHA"
+          check / 200 "Doctoralia Scrapper"
+          check /assets/site.css 200
+          check /assets/brand/og-image.png 200
+          check /search-index.json 200 "docs/quickstart.html"
+          check /docs/quickstart.html 200 "Quickstart"
+          check /docs/brand.html 200 "Marca e media kit"
+          check /project/CHANGELOG.html 200 "Changelog"
+          check "/$MARKER" 403
+          check /this-page-does-not-exist/ 404
+          location=$(curl -s -o /dev/null -w '%{redirect_url}' "${SITE_URL/https:/http:}/")
+          [[ "$location" == https://* ]] || { echo "::error::HTTP does not redirect to HTTPS ($location)"; exit 1; }
+          echo "ok  http -> https"
+
+      - name: Roll back to the backup
+        if: failure() && steps.rsync.outcome != 'skipped' && steps.backup.outputs.archive != ''
+        env:
+          ARCHIVE: ${{ steps.backup.outputs.archive }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2029
+          ssh hostinger "set -e; tmp=\$(mktemp -d); tar -xzf ~/$ARCHIVE -C \$tmp; \
+            rsync -rlt --delete --filter='P .well-known/' \$tmp/ '$REMOTE_PATH/'; rm -rf \$tmp"
+          echo "::error::Deploy failed; the site was restored from ~/$ARCHIVE"
+
+      - name: Summary
+        if: always()
+        env:
+          ARCHIVE: ${{ steps.backup.outputs.archive }}
+          RSYNC: ${{ steps.rsync.outcome }}
+          SMOKE: ${{ steps.smoke.outcome }}
+        run: |
+          {
+            echo "### Deploy do site na Hostinger"
+            echo "| Item | Valor |"
+            echo "| --- | --- |"
+            echo "| Commit | \`${SHA:0:7}\` |"
+            echo "| Backup | \`~/${ARCHIVE:-nenhum}\` |"
+            echo "| rsync | $RSYNC |"
+            echo "| Smoke test | $SMOKE |"
+            echo "| Site | $SITE_URL |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/config ~/.ssh/known_hosts
+
+  report:
+    name: Report site
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [build, hostinger]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - name: Alert the owner
+        if: needs.build.result != 'success' || needs.hostinger.result != 'success'
+        uses: ./.github/actions/owner-alert
+        with:
+          key: site
+          state: open
+          title: Deploy do site falhou
+          body: >-
+            O site não foi publicado: build = ${{ needs.build.result }}, deploy na
+            Hostinger = ${{ needs.hostinger.result }}. Se o smoke test falhou, o
+            site anterior foi restaurado do backup. Corrija a causa e rode
+            `gh workflow run site.yml`.
+          token: ${{ github.token }}
+
+      - name: Close a previous alert
+        if: needs.build.result == 'success' && needs.hostinger.result == 'success'
+        uses: ./.github/actions/owner-alert
+        with:
+          key: site
+          state: resolved
+          token: ${{ github.token }}

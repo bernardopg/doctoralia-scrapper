@@ -6,7 +6,26 @@ O formato segue a ideia do [Keep a Changelog](https://keepachangelog.com/pt-BR/1
 
 ## [Unreleased]
 
+### Added
+
+- **[site]** Site do projeto em
+  <https://doctoralia-scrapper.bebitterbebetter.com.br>: landing page e toda a
+  documentação, com busca e tema claro ou escuro. O site é gerado por
+  `scripts/site/build.py` (`make site`) e publicado na Hostinger pelo workflow
+  `site.yml`, com guarda do caminho remoto, backup, smoke test e rollback
+  ([Automação](docs/automation.md#site)).
+- **[marca]** Nova identidade visual: logo, símbolo, favicon, ícones, banner,
+  imagens de preview, paleta e tipografia, documentados em
+  [Marca e media kit](docs/brand.md). O dashboard usa o novo logo.
+- **[docs]** Diagramas de arquitetura e do fluxo Telegram redesenhados em
+  português, e capturas novas do dashboard com dados fictícios.
+
 ### Changed
+
+- **[docs]** README reescrito: o que o projeto faz, como subir, como usar e
+  onde está cada guia.
+- **[ci]** O health check semanal também confere o site e o certificado TLS, e
+  o deploy do site roda depois de cada release.
 
 - **[ci]** Atualizações do Dependabot passam a ser mescladas e lançadas sem
   intervenção ([Automação](docs/automation.md)): uma fila mescla um PR por vez
@@ -24,6 +43,10 @@ O formato segue a ideia do [Keep a Changelog](https://keepachangelog.com/pt-BR/1
 
 ### Fixed
 
+- **[ci]** O Dependabot abria um PR por pacote: o primeiro grupo de cada
+  ecossistema casava com todos os nomes mas só com versões major, e as
+  atualizações minor e patch ficavam sem grupo. Os grupos agora são
+  `*-minor-and-patch` e `*-major`.
 - **[ci]** PRs do Dependabot ficavam presos em conflito: o commit que
   sincronizava o `requirements.txt` tornava outro autor dono do branch e o
   Dependabot deixava de rebaseá-lo. Sem arquivo gerado, o branch é só do

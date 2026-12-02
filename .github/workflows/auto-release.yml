@@ -100,7 +100,7 @@ jobs:
       # Files a release commit may change. Anything else stops the landing.
       RELEASE_FILES: "CHANGELOG.md pyproject.toml src/version.py"
       # Started for main after the release lands, besides release.yml.
-      AFTER_RELEASE_WORKFLOWS: "docker.yml"
+      AFTER_RELEASE_WORKFLOWS: "docker.yml site.yml"
     steps:
       - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

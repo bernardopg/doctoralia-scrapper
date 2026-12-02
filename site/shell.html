@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pt-BR" data-kind="{{kind}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{canonical}}">
+<meta name="theme-color" content="#0B1F2A">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Doctoralia Scrapper">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:image" content="{{og_image}}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{{og_image}}">
+<link rel="icon" href="{{root}}favicon.ico" sizes="32x32">
+<link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{root}}apple-touch-icon.png">
+<link rel="manifest" href="{{root}}site.webmanifest">
+<link rel="preload" href="{{root}}assets/fonts/bricolage-grotesque-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{root}}assets/fonts/geist-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{root}}assets/site.css?v={{css_hash}}">
+<script>
+(function () {
+  document.documentElement.classList.add("js");
+  try {
+    var saved = localStorage.getItem("ds-theme");
+    if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
+  } catch (error) {}
+})();
+</script>
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="{{root}}index.html" aria-label="Doctoralia Scrapper, início">
+      <img class="brand-light" src="{{root}}assets/brand/logo.svg" alt="" width="187" height="32">
+      <img class="brand-dark" src="{{root}}assets/brand/logo-dark.svg" alt="" width="187" height="32">
+    </a>
+    <nav class="top-nav" aria-label="Principal">
+      <a href="{{root}}docs/quickstart.html">Início rápido</a>
+      <a href="{{root}}docs/Home.html">Documentação</a>
+      <a href="{{root}}docs/api.html">API</a>
+      <a href="{{root}}docs/automation.html">Automação</a>
+      <a href="{{root}}project/CHANGELOG.html">Novidades</a>
+    </nav>
+    <div class="top-actions">
+      <button class="search-open" type="button" data-search-open aria-label="Buscar na documentação">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Buscar</span><kbd>/</kbd>
+      </button>
+      <button class="icon-button" type="button" data-theme-toggle aria-label="Alternar tema claro e escuro">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+      <a class="icon-button" href="{{repository}}" aria-label="Repositório no GitHub">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
+      </a>
+    </div>
+  </div>
+</header>
+<main id="conteudo">
+{{content}}
+</main>
+<footer class="foot">
+  <div class="foot-inner">
+    <div>
+      <img class="brand-light" src="{{root}}assets/brand/logo.svg" alt="Doctoralia Scrapper" width="164" height="28" loading="lazy">
+      <img class="brand-dark" src="{{root}}assets/brand/logo-dark.svg" alt="Doctoralia Scrapper" width="164" height="28" loading="lazy">
+      <p>Versão {{version}} · Licença MIT · © {{year}} Bernardo Gomes</p>
+      <p class="fine">Projeto independente de código aberto. Não é afiliado, patrocinado nem endossado pela Doctoralia ou pelo grupo Docplanner. "Doctoralia" é marca de seus titulares.</p>
+    </div>
+    <nav aria-label="Rodapé">
+      <a href="{{root}}docs/Home.html">Documentação</a>
+      <a href="{{root}}docs/brand.html">Marca e media kit</a>
+      <a href="{{root}}project/SECURITY.html">Segurança</a>
+      <a href="{{root}}project/CONTRIBUTING.html">Contribuir</a>
+      <a href="{{repository}}/releases">Releases</a>
+      <a href="{{repository}}/issues">Issues</a>
+    </nav>
+  </div>
+</footer>
+<dialog class="search" data-search aria-label="Buscar na documentação">
+  <form method="dialog" class="search-box">
+    <input type="search" placeholder="Buscar na documentação" aria-label="Termo de busca" data-search-input autocomplete="off">
+    <button class="icon-button" aria-label="Fechar busca">Esc</button>
+  </form>
+  <ol class="search-results" data-search-results></ol>
+  <p class="search-empty" data-search-empty hidden>Nada encontrado.</p>
+</dialog>
+<script src="{{root}}assets/site.js?v={{js_hash}}" defer data-root="{{root}}"></script>
+</body>
+</html>
