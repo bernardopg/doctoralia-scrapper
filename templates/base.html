@@ -141,8 +141,7 @@
             <div class="status-label" id="api-status-label" data-i18n="status.checking">Verificando API...</div>
             <div class="status-url" id="api-status-url"></div>
           </div>
-          <button type="button" onclick="checkApiStatus()" title="Atualizar status" aria-label="Atualizar status da API"
-            style="background:none;border:none;cursor:pointer;color:var(--text-tertiary);padding:2px 4px;border-radius:4px;font-size:12px;">
+          <button type="button" onclick="checkApiStatus()" title="Atualizar status" aria-label="Atualizar status da API" class="status-refresh-btn">
             <i class="fas fa-sync-alt" id="api-status-refresh-icon"></i>
           </button>
         </div>
@@ -184,7 +183,7 @@
 
       <!-- Top Bar -->
       <div class="top-bar">
-        <h1 class="top-bar-title">{% block page_title %}Dashboard{% endblock %}</h1>
+        <h1 class="top-bar-title" id="page-title" data-page-title="{{ self.page_title() | trim }}">{% block page_title %}Dashboard{% endblock %}</h1>
 
         <div class="top-bar-actions">
           {% block top_bar_actions %}
@@ -384,6 +383,33 @@
     };
 
     // ── Preferências: tema e idioma ─────────────────────
+    // Page titles are written in Portuguese in each template; the other
+    // languages are looked up by that text.
+    const dashboardPageTitles = {
+      en: {
+        'Overview do Workspace': 'Workspace overview',
+        'Perfis Monitorados': 'Monitored profiles',
+        'Fila de Respostas': 'Response queue',
+        'Histórico e Limpeza': 'History and cleanup',
+        'Relatórios e Inventário': 'Reports and inventory',
+        'Agendamentos Telegram': 'Telegram schedules',
+        'Configurações': 'Settings',
+        'Minha Área': 'My area',
+        'Health Check do Sistema': 'System health check',
+      },
+      es: {
+        'Overview do Workspace': 'Resumen del workspace',
+        'Perfis Monitorados': 'Perfiles monitoreados',
+        'Fila de Respostas': 'Cola de respuestas',
+        'Histórico e Limpeza': 'Historial y limpieza',
+        'Relatórios e Inventário': 'Informes e inventario',
+        'Agendamentos Telegram': 'Programaciones de Telegram',
+        'Configurações': 'Configuración',
+        'Minha Área': 'Mi área',
+        'Health Check do Sistema': 'Estado del sistema',
+      },
+    };
+
     const dashboardTranslations = {
       'pt-BR': {
         'accessibility.skip': 'Pular para o conteúdo',
@@ -545,6 +571,11 @@
           node.textContent = dashboardTranslations[resolved][key];
         }
       });
+      const pageTitle = document.getElementById('page-title');
+      if (pageTitle) {
+        const original = pageTitle.dataset.pageTitle;
+        pageTitle.textContent = dashboardPageTitles[resolved]?.[original] || original;
+      }
       const switcher = document.getElementById('language-switcher');
       if (switcher) switcher.value = resolved;
     }
@@ -666,6 +697,14 @@
       toggle.setAttribute('aria-expanded', String(open));
       scrim.classList.toggle('visible', open);
     }
+
+    document.addEventListener('keydown', function (e) {
+      const sidebar = document.getElementById('sidebar');
+      if (e.key === 'Escape' && window.innerWidth <= 1024 && sidebar.classList.contains('open')) {
+        toggleSidebar();
+        document.getElementById('mobileMenuToggle').focus();
+      }
+    });
 
     document.addEventListener('click', function (e) {
       const sidebar = document.getElementById('sidebar');

@@ -220,12 +220,12 @@
   }
 
   .report-status-pill.latest {
-    background: rgba(52, 199, 89, 0.14);
+    background: var(--apple-green-soft);
     color: var(--apple-green);
   }
 
   .report-status-pill.outdated {
-    background: rgba(255, 149, 0, 0.14);
+    background: var(--apple-orange-soft);
     color: var(--apple-orange);
   }
 </style>
@@ -404,8 +404,8 @@
           <div class="text-secondary">${dashboardEscape(profile.total_scrapes)} rastreios • ${dashboardEscape(profile.current_unanswered)} pendentes • ${Number(profile.average_rating || 0).toFixed(1)} ★</div>
         </div>
         <div class="flex gap-1">
-          <a href="/profiles" class="btn btn-secondary btn-sm"><i class="fas fa-chart-line"></i></a>
-          <button class="btn btn-secondary btn-sm" onclick="showScrapeModal(${dashboardJsArgument(profile.profile_url)})"><i class="fas fa-play"></i></button>
+          <a href="/profiles" class="btn btn-secondary btn-sm btn-icon" title="Ver perfil" aria-label="Ver perfil"><i class="fas fa-chart-line"></i></a>
+          <button class="btn btn-secondary btn-sm btn-icon" title="Novo scraping" aria-label="Novo scraping" onclick="showScrapeModal(${dashboardJsArgument(profile.profile_url)})"><i class="fas fa-play"></i></button>
         </div>
       </div>
     `).join('');

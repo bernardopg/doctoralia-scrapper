@@ -597,7 +597,7 @@
     gap: 8px;
     padding: 6px 10px;
     border-radius: var(--radius-full);
-    background: rgba(10, 132, 255, 0.12);
+    background: var(--apple-blue-soft);
     color: var(--apple-blue);
     font-size: 12px;
     font-weight: 600;
@@ -617,21 +617,21 @@
   .status-pill.sent,
   .status-pill.success,
   .status-pill.enabled {
-    background: rgba(52, 199, 89, 0.14);
+    background: var(--apple-green-soft);
     color: var(--apple-green);
   }
 
   .status-pill.failed,
   .status-pill.error,
   .status-pill.disabled {
-    background: rgba(255, 59, 48, 0.14);
+    background: var(--apple-red-soft);
     color: var(--apple-red);
   }
 
   .status-pill.pending,
   .status-pill.paused,
   .status-pill.info {
-    background: rgba(255, 149, 0, 0.14);
+    background: var(--apple-orange-soft);
     color: var(--apple-orange);
   }
 
@@ -683,15 +683,15 @@
   .schedule-item {
     border: 1px solid var(--border-color);
     border-radius: var(--radius-xl);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(247, 248, 250, 0.96));
+    background: var(--surface-muted);
     box-shadow: var(--shadow-sm);
     overflow: hidden;
     transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
   }
 
   .schedule-item.is-editing {
-    border-color: rgba(0, 122, 255, 0.35);
-    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+    border-color: color-mix(in srgb, var(--apple-blue) 32%, var(--border-color));
+    box-shadow: var(--shadow-lg);
   }
 
   .schedule-item-shell {
@@ -756,7 +756,7 @@
     padding: 14px 16px;
     border-radius: var(--radius-lg);
     background: var(--bg-secondary);
-    border: 1px solid rgba(15, 23, 42, 0.04);
+    border: 1px solid var(--border-color);
   }
 
   .schedule-meta-label {
@@ -792,8 +792,8 @@
     margin-top: 4px;
     padding: 20px;
     border-radius: var(--radius-xl);
-    background: linear-gradient(180deg, rgba(0, 122, 255, 0.06), rgba(255, 255, 255, 0.98));
-    border: 1px solid rgba(0, 122, 255, 0.18);
+    background: linear-gradient(180deg, var(--apple-blue-soft), var(--surface-raised));
+    border: 1px solid color-mix(in srgb, var(--apple-blue) 32%, var(--border-color));
   }
 
   .inline-edit-panel[hidden] {
@@ -865,7 +865,7 @@
   }
 
   .page-chip:hover:not(:disabled) {
-    border-color: rgba(0, 122, 255, 0.24);
+    border-color: color-mix(in srgb, var(--apple-blue) 32%, var(--border-color));
     color: var(--apple-blue);
   }
 

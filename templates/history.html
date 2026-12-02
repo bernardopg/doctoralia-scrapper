@@ -81,7 +81,7 @@
     <div class="stat-value" id="history-outdated-snapshots">-</div>
   </div>
   <div class="stat-card">
-    <div class="stat-header"><span class="stat-label">Latest</span><div class="stat-icon green"><i class="fas fa-star"></i></div></div>
+    <div class="stat-header"><span class="stat-label">Atuais</span><div class="stat-icon green"><i class="fas fa-star"></i></div></div>
     <div class="stat-value" id="history-latest-snapshots">-</div>
   </div>
   <div class="stat-card">
@@ -207,12 +207,17 @@
   }
 
   .history-status-pill.latest {
-    background: rgba(52, 199, 89, 0.14);
+    background: var(--apple-green-soft);
     color: var(--apple-green);
   }
 
+  .history-status-pill.partial {
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+  }
+
   .history-status-pill.outdated {
-    background: rgba(255, 149, 0, 0.14);
+    background: var(--apple-orange-soft);
     color: var(--apple-orange);
   }
 
@@ -224,12 +229,12 @@
     text-transform: uppercase;
   }
 
-  .status-pending { background: rgba(255, 149, 0, 0.15); color: #ff9500; }
-  .status-running { background: rgba(10, 132, 255, 0.15); color: #0a84ff; }
-  .status-completed { background: rgba(52, 199, 89, 0.15); color: #34c759; }
-  .status-partial { background: rgba(255, 149, 0, 0.15); color: #a45d00; }
-  .status-failed { background: rgba(255, 59, 48, 0.15); color: #ff3b30; }
-  .status-unknown { background: rgba(142, 142, 147, 0.15); color: #8e8e93; }
+  .status-pending { background: var(--apple-orange-soft); color: var(--apple-orange); }
+  .status-running { background: var(--apple-blue-soft); color: var(--apple-blue); }
+  .status-completed { background: var(--apple-green-soft); color: var(--apple-green); }
+  .status-partial { background: var(--apple-orange-soft); color: var(--apple-orange); }
+  .status-failed { background: var(--apple-red-soft); color: var(--apple-red); }
+  .status-unknown { background: var(--bg-tertiary); color: var(--text-secondary); }
 
   .progress-bar-container {
     background: rgba(255, 255, 255, 0.1);
@@ -364,6 +369,10 @@
     unknown: 'Desconhecido',
   };
 
+  function historyCollectionLabel(status) {
+    return { complete: 'completa', partial: 'parcial' }[status] || 'não verificada';
+  }
+
   function historyLabel(status) {
     return status === 'partial' ? 'Parcial ou não verificada' : status === 'latest' ? 'Atual' : 'Antigo';
   }
@@ -440,7 +449,7 @@
         <td>
           <span class="history-status-pill ${dashboardEscape(entry.status)}">
             <i class="fas fa-${entry.is_latest ? 'star' : 'clock-rotate-left'}"></i>
-            ${historyLabel(entry.status)} • ${dashboardEscape(entry.collection?.status || "unknown")}
+            ${historyLabel(entry.status)} • ${historyCollectionLabel(entry.collection?.status)}
           </span>
         </td>
         <td>${dashboardEscape(entry.reviews_count)}</td>
