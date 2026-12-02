@@ -180,7 +180,15 @@ def test_data_helpers_degrade_on_errors(tmp_path):
     with patch("builtins.open", side_effect=OSError("locked")):
         assert svc.get_recent_logs() == ["Não foi possível ler os logs"]
 
-    with patch.object(Path, "stat", side_effect=OSError("gone")):
+    real_stat = Path.stat
+
+    def stat(path, *args, **kwargs):
+        # Only the data files vanish; Path.exists() also calls stat() before 3.14.
+        if path.suffix == ".json":
+            raise OSError("gone")
+        return real_stat(path, *args, **kwargs)
+
+    with patch.object(Path, "stat", stat):
         with patch("src.dashboard.services.os.path.getmtime", return_value=0):
             assert svc.get_data_files() == []
 
