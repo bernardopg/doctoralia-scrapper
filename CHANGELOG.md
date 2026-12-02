@@ -6,6 +6,29 @@ O formato segue a ideia do [Keep a Changelog](https://keepachangelog.com/pt-BR/1
 
 ## [Unreleased]
 
+### Changed
+
+- **[ci]** Atualizações do Dependabot passam a ser mescladas e lançadas sem
+  intervenção ([Automação](docs/automation.md)): uma fila mescla um PR por vez
+  depois da verificação completa (CI, stack Docker e CodeQL) em um commit
+  atualizado com a `main`; com a fila vazia, o release train prepara a release
+  em um branch `release/vX.Y.Z`, espera a verificação e publica (PyPI, GHCR,
+  GitHub Release). Um health check semanal confere a `main` e a última
+  release; a manutenção horária apaga branches mesclados. O dono só é
+  notificado quando há decisão ou correção a fazer (rótulos `needs-review` e
+  `needs-attention`, issues `automation-alert`).
+- **[docker]** As imagens exportam as dependências direto do `poetry.lock` no
+  estágio de build. O `requirements.txt` deixou de ser versionado:
+  `make deps-sync` gera um arquivo local quando necessário, e `make deps-check`
+  valida o lockfile.
+
+### Fixed
+
+- **[ci]** PRs do Dependabot ficavam presos em conflito: o commit que
+  sincronizava o `requirements.txt` tornava outro autor dono do branch e o
+  Dependabot deixava de rebaseá-lo. Sem arquivo gerado, o branch é só do
+  Dependabot.
+
 ## [2.8.3] - 2026-11-16
 
 Sem mudança de comportamento em relação à 2.8.2. Atualização opcional.

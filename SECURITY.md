@@ -123,7 +123,7 @@ O projeto utiliza ferramentas automatizadas de segurança:
 |------------|-----------|---------|
 | **Bandit** | Análise estática de segurança | `bandit -r src/` |
 | **Safety** | Verificação de dependências | `safety check` |
-| **Dependabot** | Atualizações automáticas | Configurado no GitHub |
+| **Dependabot** | Atualizações semanais, mescladas após a verificação completa ([automação](docs/automation.md)) | Configurado no GitHub |
 | **CodeQL** | Análise semântica de código | GitHub Actions |
 
 ---

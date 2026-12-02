@@ -20,6 +20,7 @@ Doctoralia Scrapper é uma plataforma Docker-first para coletar reviews do Docto
 | Orquestrar com n8n | [n8n](n8n.md) |
 | Fazer troubleshooting e monitoramento | [Operations](operations.md) |
 | Contribuir e desenvolver localmente | [Development](development.md) |
+| Entender atualizações, releases e alertas automáticos | [Automação](automation.md) |
 | Preparar deploy | [Deployment](deployment.md) |
 | Ajustar templates e mensagens | [Templates](templates.md) |
 | Melhorar a vitrine do repositório | [About & Repo Metadata](about.md) |

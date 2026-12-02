@@ -13,7 +13,7 @@ It features resilient web scraping, AI-powered response generation, REST API, n8
 
 ### Development Setup
 ```bash
-make venv              # Create .venv with Poetry, install deps, export requirements.txt
+make venv              # Create .venv with Poetry and install deps (poetry.lock is the only dependency source)
 make install           # Install production deps (pip-based)
 make install-dev       # Install dev deps + tools (pytest, black, mypy, etc)
 make setup             # Initial project setup (create dirs, validate config)
@@ -282,4 +282,5 @@ pytest tests/test_scraper.py -k "test_method_name" -v
 - n8n workflows: `docs/n8n.md` + `examples/n8n/`
 - Deployment guide: `docs/deployment.md`
 - Operations runbook: `docs/operations.md`
+- Repository automation (Dependabot queue, release train, health): `docs/automation.md`
 - Changelog: `CHANGELOG.md`

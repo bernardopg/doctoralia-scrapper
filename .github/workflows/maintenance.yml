@@ -1,0 +1,144 @@
+name: Maintenance
+
+# Hourly housekeeping that keeps main and the branch list aligned without
+# anyone looking. Metadata only: it never checks out or runs pull request code.
+#
+# Merges made with GITHUB_TOKEN (the Dependabot queue, the release train) send
+# no `push` or `closed` event: no workflow starts on main and the repository's
+# auto-delete skips their branches. This workflow covers both gaps:
+#   - deletes the head branch of every merged pull request whose tip is already
+#     on main and that no open pull request uses;
+#   - starts CI, Docker and CodeQL for a main commit that has no run yet;
+#   - opens an `automation-alert` issue when a required check of main is red,
+#     and closes it when main is green again.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: maintenance
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Delete merged branches
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Delete head branches of merged pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          default_branch=$(gh api "repos/$GH_REPO" --jq .default_branch)
+          gh pr list --state merged --limit 300 --json headRefName,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository | not) | .headRefName' |
+          sort -u | while IFS= read -r branch; do
+            [ -n "$branch" ] && [ "$branch" != "$default_branch" ] || continue
+            gh api "repos/$GH_REPO/git/ref/heads/$branch" >/dev/null 2>&1 || continue
+            open=$(gh pr list --state open --head "$branch" --json number --jq length)
+            if [ "$open" != 0 ]; then
+              echo "Keeping $branch: an open pull request still uses it"
+              continue
+            fi
+            # Squash merges leave the branch tip outside main, so a merged
+            # pull request also counts when its head commit is the one merged.
+            status=$(gh api "repos/$GH_REPO/compare/$default_branch...$branch" --jq .status)
+            head=$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq .object.sha)
+            merged_head=$(gh pr list --state merged --head "$branch" --limit 20 --json headRefOid \
+              --jq "any(.[]; .headRefOid == \"$head\")")
+            if [ "$status" = behind ] || [ "$status" = identical ] || [ "$merged_head" = true ]; then
+              gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$branch"
+              echo "Deleted $branch"
+            else
+              echo "::warning::Keeping $branch: it has commits that were never merged ($status)"
+            fi
+          done
+
+  verify-main:
+    name: Check the newest main commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      REQUIRED: |
+        All Checks Passed=ci.yml
+        All Docker Checks Passed=docker.yml
+        Analyze Python=codeql.yml
+      # Started for a main commit with no run, besides the three above.
+      MAIN_WORKFLOWS: ""
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - name: Start missing checks and read the result
+        id: main
+        run: |
+          set -euo pipefail
+          sha=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          mapfile -t required_names < <(sed -n 's/^\(.*\)=.*$/\1/p' <<<"$REQUIRED")
+          mapfile -t required_workflows < <(sed -n 's/^.*=\(.*\)$/\1/p' <<<"$REQUIRED")
+          # shellcheck disable=SC2086 # MAIN_WORKFLOWS is a word list
+          for workflow in "${required_workflows[@]}" $MAIN_WORKFLOWS; do
+            runs=$(gh run list --workflow "$workflow" --commit "$sha" --json databaseId --jq length)
+            if [ "$runs" = 0 ]; then
+              gh workflow run "$workflow" --ref main
+              echo "Started $workflow for $sha"
+            fi
+          done
+          runs=$(gh api "repos/$GH_REPO/commits/$sha/check-runs?per_page=100" --paginate | jq -s '[.[].check_runs[]]')
+          required_json=$(printf '%s\n' "${required_names[@]}" | jq -R . | jq -s .)
+          result=$(jq -r --argjson names "$required_json" '
+            [ $names[] as $n | (map(select(.name == $n)) | sort_by(.started_at) | last) ] as $newest
+            | if any($newest[]; . != null and .status == "completed"
+                     and (.conclusion == "failure" or .conclusion == "timed_out")) then "failure"
+              elif any($newest[]; . == null or .status != "completed") then "pending"
+              elif all($newest[]; .conclusion == "success") then "success"
+              else "pending" end' <<<"$runs")
+          failed=$(jq -r --argjson names "$required_json" '
+            [ $names[] as $n | (map(select(.name == $n)) | sort_by(.started_at) | last)
+              | select(. != null and (.conclusion == "failure" or .conclusion == "timed_out")) | .name ] | join(", ")' <<<"$runs")
+          {
+            echo "sha=$sha"
+            echo "result=$result"
+            echo "failed=$failed"
+          } >> "$GITHUB_OUTPUT"
+          echo "Required checks of main ($sha): $result ${failed:+($failed)}"
+
+      - name: Alert the owner about a red main
+        if: steps.main.outputs.result == 'failure'
+        uses: ./.github/actions/owner-alert
+        with:
+          key: main-checks
+          state: open
+          title: A main está vermelha
+          body: >-
+            A verificação de `main` falhou no commit ${{ steps.main.outputs.sha }}
+            (${{ steps.main.outputs.failed }}). A fila do Dependabot e o release
+            train não avançam com a main vermelha. Corrija com um PR, ou
+            reexecute o workflow se a falha for instável.
+          token: ${{ github.token }}
+
+      - name: Close the alert when main is green
+        if: steps.main.outputs.result == 'success'
+        uses: ./.github/actions/owner-alert
+        with:
+          key: main-checks
+          state: resolved
+          token: ${{ github.token }}

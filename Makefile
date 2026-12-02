@@ -26,16 +26,17 @@ help: ## Mostra esta mensagem de ajuda
 	@echo "\nUse 'make venv' para criar/atualizar o ambiente virtual (.venv) com Poetry para melhor integração com a IDE."
 
 # Instalação e Configuração
-install: ## Instala dependências de produção
+install: ## Instala dependências de produção (versões do poetry.lock)
 	@echo "$(BLUE)Instalando dependências...$(NC)"
 	@if command -v poetry >/dev/null 2>&1; then \
 		echo "$(YELLOW)Poetry encontrado. Use 'make venv' para instalar dependências.$(NC)"; \
 		exit 1; \
 	else \
-		$(PIP) install -r requirements.txt --break-system-packages || $(PIP) install -r requirements.txt; \
+		echo "$(YELLOW)Sem Poetry: instalando a partir do pyproject.toml (sem as versões fixadas do poetry.lock).$(NC)"; \
+		$(PIP) install . --break-system-packages || $(PIP) install .; \
 	fi
 
-install-dev: ## Instala dependências completas + setup do ambiente
+install-dev: deps-sync ## Instala dependências completas + setup do ambiente
 	@echo "$(BLUE)Instalando dependências de desenvolvimento...$(NC)"
 	$(PIP) install -r requirements.txt
 	$(PIP) install black isort mypy flake8 pylint bandit pip-audit pre-commit
@@ -48,12 +49,6 @@ venv: ## Cria ambiente virtual local (.venv) usando Poetry e instala deps
 	else \
 		echo "$(YELLOW)Poetry não encontrado. Instalando com pip...$(NC)"; \
 		$(PIP) install poetry && poetry config virtualenvs.in-project true && poetry install --no-root; \
-	fi
-	@echo "$(BLUE)Exportando requirements atualizados (production)...$(NC)"
-	@if poetry help export >/dev/null 2>&1; then \
-		poetry export --without-hashes --format=requirements.txt --output requirements.txt --only main; \
-	else \
-		echo "$(YELLOW)poetry export não está disponível. Instale o plugin poetry-plugin-export para atualizar requirements.txt.$(NC)"; \
 	fi
 	@echo "$(GREEN)Ambiente virtual pronto!$(NC)"
 	@if [ ! -f .env ]; then \
@@ -101,6 +96,7 @@ lint: ## Executa linting, formatação e verificação de segurança
 	mypy $(SRC_DIR) --ignore-missing-imports
 	@echo "$(BLUE)Verificando segurança...$(NC)"
 	bandit -r $(SRC_DIR)
+	$(MAKE) --no-print-directory deps-sync
 	pip-audit --requirement requirements.txt --progress-spinner off
 
 format: ## Apenas formata o código (black + isort)
@@ -113,6 +109,7 @@ security: ## Executa apenas verificações de segurança (bandit + pip-audit)
 	@echo "$(BLUE)Executando bandit...$(NC)"
 	bandit -r $(SRC_DIR)
 	@echo "$(BLUE)Executando pip-audit...$(NC)"
+	@$(MAKE) --no-print-directory deps-sync
 	pip-audit --requirement requirements.txt --progress-spinner off || true
 	@echo "$(GREEN)Verificações de segurança concluídas!$(NC)"
 
@@ -211,51 +208,34 @@ api-docs: ## Abre documentação da API no navegador
 	 echo "$(YELLOW)Abra http://localhost:8000/docs no seu navegador$(NC)"
 
 # Sincronização de dependências
-deps-sync: ## Sincroniza requirements.txt a partir do pyproject.toml (Poetry necessário)
+deps-sync: ## Gera requirements.txt (não versionado) a partir do poetry.lock
 	@echo "$(BLUE)Exportando dependências do Poetry...$(NC)"
-	@if command -v poetry >/dev/null 2>&1; then \
-		if poetry help export >/dev/null 2>&1; then \
-			poetry export --without-hashes --format=requirements.txt --output requirements.txt --only main || exit 1; \
-		elif poetry run poetry help export >/dev/null 2>&1; then \
-			poetry run poetry export --without-hashes --format=requirements.txt --output requirements.txt --only main || exit 1; \
-			echo "$(GREEN)requirements.txt atualizado a partir do pyproject.toml$(NC)"; \
-		else \
-			echo "$(RED)poetry export não está disponível. Instale o plugin poetry-plugin-export no Poetry ou no ambiente do projeto.$(NC)"; \
-			exit 1; \
-		fi; \
-	else \
-		echo "$(YELLOW)Poetry não encontrado. Instale para usar deps-sync.$(NC)"; \
+	@if ! command -v poetry >/dev/null 2>&1; then \
+		echo "$(RED)Poetry não encontrado. Instale para usar deps-sync.$(NC)"; \
 		exit 1; \
 	fi
+	@if poetry help export >/dev/null 2>&1; then \
+		poetry export --without-hashes --format=requirements.txt --output requirements.txt --only main || exit 1; \
+	elif poetry run poetry help export >/dev/null 2>&1; then \
+		poetry run poetry export --without-hashes --format=requirements.txt --output requirements.txt --only main || exit 1; \
+	else \
+		echo "$(RED)poetry export não está disponível. Instale o plugin poetry-plugin-export.$(NC)"; \
+		exit 1; \
+	fi
+	@echo "$(GREEN)requirements.txt gerado a partir do poetry.lock (arquivo local, fora do Git).$(NC)"
 
-deps-check: ## Verifica se requirements.txt está sincronizado com pyproject.toml/poetry.lock
-	@echo "$(BLUE)Verificando sincronização de requirements.txt...$(NC)"
+deps-check: ## Verifica se o poetry.lock corresponde ao pyproject.toml
+	@echo "$(BLUE)Verificando pyproject.toml e poetry.lock...$(NC)"
 	@if ! command -v poetry >/dev/null 2>&1; then \
 		echo "$(RED)Poetry não encontrado. Instale para usar deps-check.$(NC)"; \
 		exit 1; \
 	fi
-	@if poetry help export >/dev/null 2>&1; then \
-		tmp_file=$$(mktemp); \
-		trap 'rm -f "$$tmp_file"' EXIT; \
-		poetry export --without-hashes --format=requirements.txt --output $$tmp_file --only main || exit 1; \
-		if diff -u requirements.txt $$tmp_file; then \
-			echo "$(GREEN)requirements.txt está sincronizado.$(NC)"; \
-		else \
-			exit 1; \
-		fi; \
-	elif poetry run poetry help export >/dev/null 2>&1; then \
-		tmp_file=$$(mktemp); \
-		trap 'rm -f "$$tmp_file"' EXIT; \
-		poetry run poetry export --without-hashes --format=requirements.txt --output $$tmp_file --only main || exit 1; \
-		if diff -u requirements.txt $$tmp_file; then \
-			echo "$(GREEN)requirements.txt está sincronizado.$(NC)"; \
-		else \
-			exit 1; \
-		fi; \
-	else \
-		echo "$(RED)poetry export não está disponível. Instale o plugin poetry-plugin-export no Poetry ou no ambiente do projeto.$(NC)"; \
+	poetry check --lock
+	@if git ls-files --error-unmatch requirements.txt >/dev/null 2>&1; then \
+		echo "$(RED)requirements.txt não deve ser versionado: o poetry.lock é a única fonte.$(NC)"; \
 		exit 1; \
 	fi
+	@echo "$(GREEN)Lockfile consistente.$(NC)"
 
 # ===================================
 # Comandos de Update

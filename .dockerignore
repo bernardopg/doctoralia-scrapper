@@ -32,10 +32,9 @@ htmlcov/
 .tox/
 
 # Development tools
+# pyproject.toml and poetry.lock stay in the context: the builder stage
+# exports the pinned dependencies from them.
 Makefile
-pyproject.toml
-poetry.lock
-*.lock
 .pre-commit-config.yaml
 
 # Docs (not needed at runtime)
