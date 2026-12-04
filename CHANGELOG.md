@@ -36,6 +36,14 @@ O formato segue a ideia do [Keep a Changelog](https://keepachangelog.com/pt-BR/1
 - **[api]** Salvar configurações (e marcar favoritos) falhava com "OpenAI API
   key must start with 'sk-'" quando a chave guardada vinha do ambiente e não
   era reenviada. O formato só é conferido para uma chave digitada.
+- **[ci]** O release train não conseguia avançar a `main`: a proteção do
+  branch recusava a atualização feita com o `GITHUB_TOKEN` ("3 of 3 required
+  status checks are expected"). A `main` passa a ser protegida por um ruleset,
+  e o train avança a `main` com um `git push` por SSH usando a deploy key do
+  segredo `RELEASE_DEPLOY_KEY`, a única no bypass do ruleset.
+- **[segurança]** O token do bot do Telegram que estava no histórico do
+  repositório (`config/config.json`, junho de 2025) foi revogado. Com ele ainda
+  válido, o TruffleHog do CI manual deixava a `main` vermelha.
 
 ### Changed
 
