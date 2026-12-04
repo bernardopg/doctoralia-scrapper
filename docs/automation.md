@@ -22,8 +22,8 @@ notificado só quando algo precisa de decisão ou correção.
 
 ## Verificação completa
 
-Um commit só chega à `main` depois que os três checks exigidos pela proteção
-do branch passam nele:
+Um commit só chega à `main` depois que os três checks exigidos pelo ruleset
+`main` passam nele:
 
 | Check | Workflow | O que garante |
 | --- | --- | --- |
@@ -119,8 +119,12 @@ verificação completa roda nele.
 
 **Publicar.** Com os três checks verdes nesse commit, o train avança a `main`
 para ele (fast-forward: é o mesmo commit que foi verificado), cria a tag
-anotada, apaga o branch e dispara o `release.yml`, a publicação das imagens
-`latest` e o deploy do site. Se a verificação falhar, os jobs rodam mais uma vez; na segunda
+anotada, apaga o branch e dispara o `release.yml`. O avanço é um `git push`
+por SSH com a deploy key do segredo `RELEASE_DEPLOY_KEY`, a única deploy key
+no bypass do ruleset: o `GITHUB_TOKEN` não passa pelos checks obrigatórios, e
+um repositório pessoal não aceita o GitHub Actions na lista de bypass. Por ser
+um push comum, ele inicia na `main` o CI, o Docker (imagens `latest`), o CodeQL
+e o deploy do site. Se a verificação falhar, os jobs rodam mais uma vez; na segunda
 falha, um alerta é aberto. Se a `main` mudar antes disso, o branch é descartado
 e preparado de novo.
 
@@ -203,17 +207,24 @@ Localmente, depois de atualizar: `git fetch --prune` e
 
 ## Configurações de que isto depende
 
-- Proteção da `main`: histórico linear, branch atualizado e os checks
-  *All Checks Passed*, *All Docker Checks Passed* e *Analyze Python*
-  obrigatórios. Os nomes desses três jobs não podem mudar sem atualizar a
-  proteção e a lista `REQUIRED` dos workflows de automação.
+- Ruleset `main` (no lugar da proteção clássica do branch): sem exclusão nem
+  force push, histórico linear, mudanças por PR com conversas resolvidas, branch
+  atualizado e os checks *All Checks Passed*, *All Docker Checks Passed* e
+  *Analyze Python* obrigatórios. Bypass: administradores do repositório e
+  deploy keys. Os nomes desses três jobs não podem mudar sem atualizar o
+  ruleset e a lista `REQUIRED` dos workflows de automação.
+- Deploy key com escrita *release-train (auto-release.yml)*, cuja chave privada
+  fica no segredo `RELEASE_DEPLOY_KEY`. Só o release train a usa. Para trocá-la,
+  gere um par novo, cadastre a pública como deploy key com escrita, grave a
+  privada no segredo e apague a deploy key antiga.
 - *Allow auto-merge* e *Automatically delete head branches* ligados.
 - *Issues* ligadas no repositório: os alertas são issues.
 - Rótulos `automerge`, `needs-review`, `needs-attention` e `automation-alert`
   (os workflows criam os que faltarem).
 - Variáveis de repositório opcionais: `AUTO_RELEASE` (`false` pausa o release
   train) e `AUTOMERGE_MAJOR` (`false` manda todo major para revisão).
-- Segredos: `PYPI_TOKEN` (publicação no PyPI) e `CODECOV_TOKEN` (cobertura).
+- Segredos: `PYPI_TOKEN` (publicação no PyPI), `CODECOV_TOKEN` (cobertura) e
+  `RELEASE_DEPLOY_KEY` (release train).
 - Ambiente `hostinger-site`, restrito à `main`: segredos `HOSTINGER_SSH_KEY` e
   `HOSTINGER_KNOWN_HOSTS`; variáveis `HOSTINGER_HOST`, `HOSTINGER_PORT`,
   `HOSTINGER_USER`, `HOSTINGER_SITE_PATH` e `SITE_URL`.

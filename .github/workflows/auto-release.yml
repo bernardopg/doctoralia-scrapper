@@ -13,10 +13,17 @@ name: Release train
 #   2. Land. When that branch exists, is one commit ahead of `main` and its
 #      three required checks are green, it fast-forwards `main` to that exact
 #      commit, pushes the annotated tag `vX.Y.Z`, deletes the branch and
-#      dispatches release.yml (PyPI, GHCR images, GitHub Release) and the
-#      publication of the `latest` images. A red check is retried once and
-#      then alerts the owner; a branch that `main` moved away from is thrown
-#      away and prepared again.
+#      dispatches release.yml (PyPI, GHCR images, GitHub Release). A red check
+#      is retried once and then alerts the owner; a branch that `main` moved
+#      away from is thrown away and prepared again.
+#
+# The `main` ruleset rejects any update whose required checks GITHUB_TOKEN
+# cannot vouch for, and a personal repository cannot put GitHub Actions on a
+# ruleset bypass list. So the fast-forward is a `git push` over SSH with the
+# deploy key in the RELEASE_DEPLOY_KEY secret, the only deploy key on the
+# bypass list. That push is an ordinary push event: CI, Docker (the `latest`
+# images), CodeQL and the site deploy start for main by themselves. The tag
+# is pushed with GITHUB_TOKEN, so release.yml runs once, from its dispatch.
 #
 # Runs when CI, Docker or CodeQL finish on `main` or on a `release/` branch,
 # every 3 hours as a safety net, and by hand
@@ -99,8 +106,6 @@ jobs:
         Analyze Python=codeql.yml
       # Files a release commit may change. Anything else stops the landing.
       RELEASE_FILES: "CHANGELOG.md pyproject.toml src/version.py"
-      # Started for main after the release lands, besides release.yml.
-      AFTER_RELEASE_WORKFLOWS: "docker.yml site.yml"
     steps:
       - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,6 +118,9 @@ jobs:
         id: land
         env:
           TOKEN: ${{ github.token }}
+          DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
+          # GitHub's published SSH host key (api.github.com/meta).
+          GITHUB_HOST_KEY: "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
         run: |
           set -euo pipefail
           note() { echo "::notice::$*"; echo "- $*" >> "$GITHUB_STEP_SUMMARY"; }
@@ -201,20 +209,29 @@ jobs:
                 fi
                 ;;
               success)
-                # main is protected: this fast-forward is accepted because the
-                # required checks passed on this exact commit.
-                gh api -X PATCH "repos/$GH_REPO/git/refs/heads/main" -f sha="$sha" -F force=false >/dev/null
+                if [ -z "$DEPLOY_KEY" ]; then
+                  echo "::error::Secret RELEASE_DEPLOY_KEY is missing: main cannot be moved to $sha"
+                  out failed_branch "$branch"
+                  exit 1
+                fi
+                # The required checks passed on this exact commit. The deploy
+                # key bypasses the ruleset; the push is still a fast-forward
+                # (no --force), so it fails if main moved in the meantime.
                 git_auth fetch --quiet origin "$sha"
+                ssh_dir=$(mktemp -d)
+                trap 'rm -rf "$ssh_dir"' EXIT
+                printf '%s\n' "$DEPLOY_KEY" > "$ssh_dir/key"
+                printf '%s\n' "$GITHUB_HOST_KEY" > "$ssh_dir/known_hosts"
+                chmod 600 "$ssh_dir/key"
+                GIT_SSH_COMMAND="ssh -i $ssh_dir/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes" \
+                  git push "git@github.com:$GH_REPO.git" "$sha:refs/heads/main"
+                rm -rf "$ssh_dir"
                 git config user.name "github-actions[bot]"
                 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
                 git tag -a "$tag" -m "Doctoralia Scrapper $tag" "$sha"
                 git_auth push origin "refs/tags/$tag"
                 delete_branch "$branch"
                 gh workflow run release.yml --ref main -f version="$tag"
-                # shellcheck disable=SC2086 # word list
-                for workflow in $AFTER_RELEASE_WORKFLOWS; do
-                  gh workflow run "$workflow" --ref main
-                done
                 note "Release $tag publicada na main ($sha); release.yml iniciado."
                 out tag "$tag"
                 state=landed

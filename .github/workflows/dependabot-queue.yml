@@ -5,7 +5,7 @@ name: Dependabot queue
 # to date with `main`. Nothing here checks out or runs pull request code: it
 # only reads metadata and calls the GitHub API.
 #
-# "Full verification" is the three checks that branch protection requires:
+# "Full verification" is the three checks that the main ruleset requires:
 #   - All Checks Passed (ci.yml): lint, types, lockfile, security audit, the
 #     test suite on every supported Python, package build;
 #   - All Docker Checks Passed (docker.yml): the api and worker images built
