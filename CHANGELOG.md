@@ -6,6 +6,8 @@ O formato segue a ideia do [Keep a Changelog](https://keepachangelog.com/pt-BR/1
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-04
+
 ### Added
 
 - **[site]** Site do projeto em
@@ -87,6 +89,28 @@ O formato segue a ideia do [Keep a Changelog](https://keepachangelog.com/pt-BR/1
   sincronizava o `requirements.txt` tornava outro autor dono do branch e o
   Dependabot deixava de rebaseá-lo. Sem arquivo gerado, o branch é só do
   Dependabot.
+
+### Dependencies
+
+- **GitHub Actions**
+  - `actions/dependency-review-action` 5.0.0 → 5.0.1 ([#232](https://github.com/bernardopg/doctoralia-scrapper/pull/232))
+  - `anchore/sbom-action` 0.24.3 → 0.24.4 ([#234](https://github.com/bernardopg/doctoralia-scrapper/pull/234))
+  - `github/codeql-action/analyze` 4.39.3 → 4.39.5 ([#232](https://github.com/bernardopg/doctoralia-scrapper/pull/232), [#234](https://github.com/bernardopg/doctoralia-scrapper/pull/234))
+  - `github/codeql-action/init` 4.39.3 → 4.39.5 ([#232](https://github.com/bernardopg/doctoralia-scrapper/pull/232), [#234](https://github.com/bernardopg/doctoralia-scrapper/pull/234))
+  - `github/codeql-action/upload-sarif` 4.39.3 → 4.39.5 ([#232](https://github.com/bernardopg/doctoralia-scrapper/pull/232), [#234](https://github.com/bernardopg/doctoralia-scrapper/pull/234))
+  - `trufflesecurity/trufflehog` 3.99.9 → 3.100.1 ([#232](https://github.com/bernardopg/doctoralia-scrapper/pull/232), [#234](https://github.com/bernardopg/doctoralia-scrapper/pull/234))
+- **Pacotes Python**
+  - `certifi` 2026.10.23 → 2026.11.20 ([#244](https://github.com/bernardopg/doctoralia-scrapper/pull/244))
+  - `charset-normalizer` 3.5.2 → 3.5.3 ([#244](https://github.com/bernardopg/doctoralia-scrapper/pull/244))
+  - `fastapi` 0.163.1 → 0.165.0 ([#233](https://github.com/bernardopg/doctoralia-scrapper/pull/233))
+  - `filelock` 4.2.10 → 4.3.1 ([#233](https://github.com/bernardopg/doctoralia-scrapper/pull/233), [#239](https://github.com/bernardopg/doctoralia-scrapper/pull/239))
+  - `packaging` 26.3 → 26.4 ([#244](https://github.com/bernardopg/doctoralia-scrapper/pull/244))
+  - `poetry-plugin-export` 1.10.1 → 1.10.2 ([#244](https://github.com/bernardopg/doctoralia-scrapper/pull/244))
+  - `pydantic` 2.14.3 → 2.14.4 ([#233](https://github.com/bernardopg/doctoralia-scrapper/pull/233))
+  - `redis` 8.1.0 → 8.2.0 ([#244](https://github.com/bernardopg/doctoralia-scrapper/pull/244))
+  - `selenium` 4.52.0 → 4.54.0 ([#233](https://github.com/bernardopg/doctoralia-scrapper/pull/233), [#238](https://github.com/bernardopg/doctoralia-scrapper/pull/238))
+  - `soupsieve` 4.1.1 → 4.1.3 ([#233](https://github.com/bernardopg/doctoralia-scrapper/pull/233), [#244](https://github.com/bernardopg/doctoralia-scrapper/pull/244))
+  - `types-psutil` 7.2.2.20261111 → 7.2.2.20261122 ([#236](https://github.com/bernardopg/doctoralia-scrapper/pull/236))
 
 ## [2.8.3] - 2026-11-16
 
