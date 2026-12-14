@@ -6,6 +6,22 @@ O formato segue a ideia do [Keep a Changelog](https://keepachangelog.com/pt-BR/1
 
 ## [Unreleased]
 
+## [2.9.1] - 2026-12-14
+
+Atualização de dependências, sem mudança de comportamento. Publicada automaticamente depois da verificação completa.
+
+### Dependencies
+
+- **Pacotes Python**
+  - `black` 26.10.1 → 26.12.0 ([#249](https://github.com/bernardopg/doctoralia-scrapper/pull/249))
+  - `cryptography` 51.0.0 → 51.0.1 ([#249](https://github.com/bernardopg/doctoralia-scrapper/pull/249))
+  - `fastapi` 0.165.0 → 0.165.2 ([#249](https://github.com/bernardopg/doctoralia-scrapper/pull/249))
+  - `filelock` 4.3.2 → 4.3.3 ([#249](https://github.com/bernardopg/doctoralia-scrapper/pull/249))
+  - `httpx2` 2.17.0 → 2.18.0 ([#249](https://github.com/bernardopg/doctoralia-scrapper/pull/249))
+  - `idna` 3.20 → 3.21 ([#249](https://github.com/bernardopg/doctoralia-scrapper/pull/249))
+  - `sqlalchemy` 2.1.9 → 2.1.10 ([#249](https://github.com/bernardopg/doctoralia-scrapper/pull/249))
+  - `types-psutil` 7.2.2.20261122 → 7.2.2.20261206 ([#250](https://github.com/bernardopg/doctoralia-scrapper/pull/250))
+
 ## [2.9.0] - 2026-12-04
 
 ### Added
