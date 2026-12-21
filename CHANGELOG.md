@@ -6,6 +6,27 @@ O formato segue a ideia do [Keep a Changelog](https://keepachangelog.com/pt-BR/1
 
 ## [Unreleased]
 
+## [2.9.2] - 2026-12-21
+
+Atualização de dependências, sem mudança de comportamento. Publicada automaticamente depois da verificação completa.
+
+### Dependencies
+
+- **GitHub Actions**
+  - `github/codeql-action/analyze` 4.39.5 → 4.39.6 ([#251](https://github.com/bernardopg/doctoralia-scrapper/pull/251))
+  - `github/codeql-action/init` 4.39.5 → 4.39.6 ([#251](https://github.com/bernardopg/doctoralia-scrapper/pull/251))
+  - `github/codeql-action/upload-sarif` 4.39.5 → 4.39.6 ([#251](https://github.com/bernardopg/doctoralia-scrapper/pull/251))
+- **Pacotes Python**
+  - `fastapi` 0.165.2 → 0.168.0 ([#252](https://github.com/bernardopg/doctoralia-scrapper/pull/252))
+  - `filelock` 4.3.3 → 4.5.3 ([#252](https://github.com/bernardopg/doctoralia-scrapper/pull/252))
+  - `httpx2` 2.18.0 → 2.18.1 ([#252](https://github.com/bernardopg/doctoralia-scrapper/pull/252))
+  - `idna` 3.21 → 3.22 ([#252](https://github.com/bernardopg/doctoralia-scrapper/pull/252))
+  - `pylint` 4.1.5 → 4.2.0 ([#252](https://github.com/bernardopg/doctoralia-scrapper/pull/252))
+  - `rq` 3.0.1 → 3.1.0 ([#252](https://github.com/bernardopg/doctoralia-scrapper/pull/252))
+  - `selenium` 4.54.0 → 4.55.0 ([#252](https://github.com/bernardopg/doctoralia-scrapper/pull/252))
+  - `soupsieve` 4.1.4 → 4.1.5 ([#252](https://github.com/bernardopg/doctoralia-scrapper/pull/252))
+  - `uvicorn` 0.55.0 → 0.56.0 ([#252](https://github.com/bernardopg/doctoralia-scrapper/pull/252))
+
 ## [2.9.1] - 2026-12-14
 
 Atualização de dependências, sem mudança de comportamento. Publicada automaticamente depois da verificação completa.
