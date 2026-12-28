@@ -5303,14 +5303,14 @@ types-webencodings = "*"
 
 [[package]]
 name = "types-psutil"
-version = "7.2.2.20261206"
+version = "7.2.2.20261217"
 description = "Typing stubs for psutil"
 optional = false
 python-versions = ">=3.10"
 groups = ["main"]
 files = [
-    {file = "types_psutil-7.2.2.20261206-py3-none-any.whl", hash = "sha256:fbcc8aae1e196d4c46d6f71d65af7a43b457be92fe51fb5360d72794c648c4e5"},
-    {file = "types_psutil-7.2.2.20261206.tar.gz", hash = "sha256:a65f97235ac33751c85cee0c5679f6aa4e70fb874b2913f6ded27e44a8b0c6b7"},
+    {file = "types_psutil-7.2.2.20261217-py3-none-any.whl", hash = "sha256:395153efd176eecfb0b1e5661e52cb7053f46bcceb22dfe52183c07d99968512"},
+    {file = "types_psutil-7.2.2.20261217.tar.gz", hash = "sha256:750b33c29a19f4932df8de26f583c29220c2b830261a682310dc09520d468697"},
 ]
 
 [[package]]
@@ -5958,4 +5958,4 @@ type = ["pytest-mypy (>=1.0.1) ; platform_python_implementation != \"PyPy\""]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11.5,<4.0"
-content-hash = "958473f1eb66b5ad15f4c61e2582e83a8bdd2a22059d9e9aee22e54c24a7f70f"
+content-hash = "706e7daf72b955deb189abd220280c96668630748d450492a53528c85fea5674"
